@@ -739,6 +739,20 @@ async function handleSession(session) {
 async function submitLogin(event) {
   event.preventDefault();
   const email = $("email").value.trim().toLowerCase();
+  const password = $("password").value;
+  $("auth-message").textContent = "Opening your private space…";
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    $("auth-message").textContent = "That didn’t open. Check your email and password and try again.";
+  }
+}
+
+async function submitMagicLink() {
+  const email = $("email").value.trim().toLowerCase();
+  if (!email) {
+    $("auth-message").textContent = "Put your email in first, then I’ll send your sign-in link.";
+    return;
+  }
   const allowed = [config.toyEmail, config.ktEmail]
     .filter((e) => e && !e.includes("example.com"))
     .map((e) => e.toLowerCase());
@@ -844,6 +858,7 @@ async function init() {
   }
 
   $("login-form").addEventListener("submit", submitLogin);
+  $("magic-link").addEventListener("click", submitMagicLink);
   $("sign-out").addEventListener("click", async () => {
     await supabase.auth.signOut();
     me = null;

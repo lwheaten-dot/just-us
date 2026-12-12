@@ -27,11 +27,14 @@
     <section class="card" id="auth-card" aria-labelledby="auth-heading">
       <h2 id="auth-heading">Come on in</h2>
       <div id="auth-body">
-        <p class="soft">Enter your email and we’ll send you a private sign-in link. No password to remember, nothing to download.</p>
+        <p class="soft">Only Toy and KT can come in. Use the email and password set up for you — nothing to download.</p>
         <form id="login-form">
           <label for="email">Your email</label>
           <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
-          <button class="btn btn-gold" type="submit">Send my sign-in link</button>
+          <label for="password">Your password</label>
+          <input id="password" type="password" autocomplete="current-password" placeholder="Your private password" required>
+          <button class="btn btn-gold" type="submit">Come on in</button>
+          <button class="btn btn-ghost" id="magic-link" type="button">Email me a sign-in link instead</button>
         </form>
         <p id="auth-message" class="message" role="status" aria-live="polite"></p>
       </div>
