@@ -240,6 +240,45 @@ input:focus, textarea:focus, button:focus-visible, summary:focus-visible {
 .tap-sub { display: block; margin-top: 4px; color: var(--cream-dim); }
 .tap:active { transform: scale(0.99); }
 
+
+.daily-word {
+  text-align: center;
+  background: linear-gradient(160deg, #fffaf0, #f7e8d8);
+  border-color: rgba(176, 141, 87, 0.45);
+}
+.daily-word-kicker {
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #9a743f;
+  margin: 0 0 4px;
+}
+.daily-verse {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 1.65rem;
+  line-height: 1.35;
+  color: var(--burgundy-800);
+  margin: 18px 0 8px;
+}
+.daily-reference {
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #9a743f;
+  margin: 0 0 16px;
+}
+.daily-prayer {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  color: #6d4a52;
+  margin: 0 auto 14px;
+  max-width: 34rem;
+}
+
 .calm { text-align: center; }
 .calm h2, .calm p { text-align: center; }
 

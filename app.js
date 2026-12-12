@@ -44,6 +44,38 @@ const QUESTIONS = [
   "Finish this sentence: I feel closest to you when…"
 ];
 
+
+const DAILY_WORD = [
+  { verse: "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee.", reference: "Isaiah 41:10", prayer: "Lord, remind us today that we are not facing this alone." },
+  { verse: "God is our refuge and strength, a very present help in trouble.", reference: "Psalm 46:1", prayer: "God, be our safe place when life feels heavy." },
+  { verse: "Come unto me, all ye that labour and are heavy laden, and I will give you rest.", reference: "Matthew 11:28", prayer: "Jesus, teach our hearts how to rest in You." },
+  { verse: "Cast thy burden upon the Lord, and he shall sustain thee.", reference: "Psalm 55:22", prayer: "Lord, we place what we cannot carry into Your hands." },
+  { verse: "Casting all your care upon him; for he careth for you.", reference: "1 Peter 5:7", prayer: "Thank You for caring about every detail of our lives." },
+  { verse: "Be strong and of a good courage; be not afraid, neither be thou dismayed: for the Lord thy God is with thee whithersoever thou goest.", reference: "Joshua 1:9", prayer: "God, give us courage for the next step, not just the whole road." },
+  { verse: "The Lord is nigh unto them that are of a broken heart; and saveth such as be of a contrite spirit.", reference: "Psalm 34:18", prayer: "Lord, stay close to the tender places in us." },
+  { verse: "They that wait upon the Lord shall renew their strength; they shall mount up with wings as eagles.", reference: "Isaiah 40:31", prayer: "Renew our strength while we wait on You." },
+  { verse: "The Lord is my shepherd; I shall not want.", reference: "Psalm 23:1", prayer: "Shepherd us gently through today." },
+  { verse: "It is of the Lord’s mercies that we are not consumed, because his compassions fail not. They are new every morning.", reference: "Lamentations 3:22–23", prayer: "Thank You for fresh mercy this morning." },
+  { verse: "I will lift up mine eyes unto the hills, from whence cometh my help. My help cometh from the Lord.", reference: "Psalm 121:1–2", prayer: "Help us lift our eyes above the stress." },
+  { verse: "Now the God of hope fill you with all joy and peace in believing, that ye may abound in hope.", reference: "Romans 15:13", prayer: "Fill our home and our hearts with hope again." },
+  { verse: "For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.", reference: "2 Timothy 1:7", prayer: "Quiet our anxious thoughts and settle our minds." },
+  { verse: "Hope thou in God: for I shall yet praise him, who is the health of my countenance, and my God.", reference: "Psalm 42:11", prayer: "Even here, Lord, we choose hope." },
+  { verse: "Two are better than one; because they have a good reward for their labour. For if they fall, the one will lift up his fellow.", reference: "Ecclesiastes 4:9–10", prayer: "Teach us to lift each other with patience and love." },
+  { verse: "Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up.", reference: "1 Corinthians 13:4", prayer: "Make our love patient, kind, and steady." },
+  { verse: "Above all these things put on charity, which is the bond of perfectness.", reference: "Colossians 3:14", prayer: "Bind our hearts together in love." },
+  { verse: "Commit thy way unto the Lord; trust also in him; and he shall bring it to pass.", reference: "Psalm 37:5", prayer: "We trust You with what we cannot control." },
+  { verse: "Trust in the Lord with all thine heart; and lean not unto thine own understanding.", reference: "Proverbs 3:5", prayer: "Guide us when we do not understand the way." },
+  { verse: "Thou wilt keep him in perfect peace, whose mind is stayed on thee: because he trusteth in thee.", reference: "Isaiah 26:3", prayer: "Keep our minds in Your perfect peace." },
+  { verse: "Truly my soul waiteth upon God: from him cometh my salvation.", reference: "Psalm 62:1", prayer: "Help us wait without losing heart." },
+  { verse: "He hath shewed thee, O man, what is good; and what doth the Lord require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?", reference: "Micah 6:8", prayer: "Help us walk humbly and love mercifully today." },
+  { verse: "Bear ye one another’s burdens, and so fulfil the law of Christ.", reference: "Galatians 6:2", prayer: "Show us how to carry this season together." },
+  { verse: "Let the beauty of the Lord our God be upon us: and establish thou the work of our hands upon us.", reference: "Psalm 90:17", prayer: "Bless the work of our hands and the dreams in our hearts." },
+  { verse: "The Lord thy God in the midst of thee is mighty; he will save, he will rejoice over thee with joy.", reference: "Zephaniah 3:17", prayer: "Remind us that we are loved and delighted in." },
+  { verse: "Let the words of my mouth, and the meditation of my heart, be acceptable in thy sight, O Lord, my strength, and my redeemer.", reference: "Psalm 19:14", prayer: "Guard our words and soften our hearts toward each other." },
+  { verse: "The Lord bless thee, and keep thee: the Lord make his face shine upon thee, and be gracious unto thee.", reference: "Numbers 6:24–25", prayer: "Bless us, keep us, and cover our relationship with grace." },
+  { verse: "Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God.", reference: "Philippians 4:6", prayer: "We bring our worries to You with grateful hearts." }
+];
+
 const DATE_IDEAS = {
   sweet: [
     "Sunset drive with your favorite playlist and no destination.",
@@ -313,6 +345,16 @@ function renderNotes() {
     : `<p class="soft">No sealed notes yet.</p>`;
 }
 
+
+function renderDailyWord() {
+  const now = new Date();
+  const dayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  const word = DAILY_WORD[((dayNumber % DAILY_WORD.length) + DAILY_WORD.length) % DAILY_WORD.length];
+  $("daily-verse").textContent = `“${word.verse}”`;
+  $("daily-reference").textContent = word.reference;
+  $("daily-prayer").textContent = word.prayer;
+}
+
 function renderQuestion() {
   $("question-text").textContent = questionForToday();
   const byRole = {};
@@ -364,6 +406,7 @@ function renderSongs() {
 function renderAll() {
   renderCountdown();
   renderTaps();
+  renderDailyWord();
   renderEncouragements();
   renderMoods();
   renderNotes();
