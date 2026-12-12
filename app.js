@@ -267,23 +267,51 @@ async function refresh(message) {
 
 /* ---------------- Rendering ---------------- */
 
+let countdownTimer = null;
 function renderCountdown() {
-  const { countdown_label, countdown_date } = data.settings || {};
+  const { countdown_label, countdown_date, countdown_at } = data.settings || {};
   const line = $("countdown-line");
-  if (!countdown_date) {
+  const label = countdown_label || "Us";
+  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+  if (countdown_at) {
+    const target = new Date(countdown_at);
+    const tick = () => {
+      const diff = target - new Date();
+      if (diff <= 0) {
+        line.textContent = `It’s time: ${label} 🤎`;
+        if (countdownTimer) clearInterval(countdownTimer);
+        return;
+      }
+      const totalMinutes = Math.floor(diff / 60000);
+      const days = Math.floor(totalMinutes / 1440);
+      const hours = Math.floor((totalMinutes % 1440) / 60);
+      const minutes = totalMinutes % 60;
+      const parts = [];
+      if (days) parts.push(`${days} day${days === 1 ? "" : "s"}`);
+      if (hours) parts.push(`${hours} hour${hours === 1 ? "" : "s"}`);
+      parts.push(`${minutes} minute${minutes === 1 ? "" : "s"}`);
+      line.textContent = `${parts.join(", ")} until ${label} 🤎`;
+    };
+    tick();
+    countdownTimer = setInterval(tick, 30000);
+  } else if (!countdown_date) {
     line.textContent = "No countdown set — and that’s okay. Being here is enough.";
   } else {
     const target = new Date(countdown_date + "T12:00:00");
     const now = new Date();
     const days = Math.round((target - new Date(todayKey(now) + "T12:00:00")) / 86400000);
-    const label = countdown_label || "Us";
     if (days > 1) line.textContent = `${days} days until ${label} 🤎`;
     else if (days === 1) line.textContent = `Tomorrow: ${label} 🤎`;
     else if (days === 0) line.textContent = `Today is the day: ${label} 🤎`;
     else line.textContent = `${label} — a memory worth keeping 🤎`;
   }
   $("countdown-label").value = countdown_label || "";
-  $("countdown-date").value = countdown_date || "";
+  $("countdown-date").value = countdown_date || (countdown_at ? todayKey(new Date(countdown_at)) : "");
+  if ($("countdown-time")) {
+    $("countdown-time").value = countdown_at
+      ? new Date(countdown_at).toTimeString().slice(0, 5)
+      : "";
+  }
 }
 
 function renderTaps() {
@@ -686,14 +714,14 @@ async function submitSong(event) {
   } catch (err) { say("Couldn’t add that song. " + (err.message || "")); }
 }
 
-async function saveCountdown(label, date) {
+async function saveCountdown(label, date, time = "") {
   try {
     if (preview) {
-      data.settings = { countdown_label: label, countdown_date: date };
+      data.settings = { countdown_label: label, countdown_date: date, countdown_at: date && time ? new Date(`${date}T${time}:00`).toISOString() : null };
       previewSave(); renderCountdown();
     } else {
       const { error } = await supabase.from("settings")
-        .update({ countdown_label: label, countdown_date: date, updated_by: me, updated_at: new Date().toISOString() })
+        .update({ countdown_label: label, countdown_date: date, countdown_at: date && time ? new Date(`${date}T${time}:00`).toISOString() : null, updated_by: me, updated_at: new Date().toISOString() })
         .eq("id", 1);
       if (error) throw error;
       await refresh();
@@ -892,7 +920,7 @@ function wire() {
   $("song-form").addEventListener("submit", submitSong);
   $("countdown-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    saveCountdown($("countdown-label").value.trim(), $("countdown-date").value || null);
+    saveCountdown($("countdown-label").value.trim(), $("countdown-date").value || null, $("countdown-time").value || "");
   });
   $("countdown-clear").addEventListener("click", () => saveCountdown("", null));
   $("breath-start").addEventListener("click", startBreathing);
