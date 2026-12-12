@@ -40,9 +40,13 @@
       </div>
       <div id="session-body" hidden>
         <p class="soft" id="session-line"></p>
+        <label for="new-password">Set or change your password</label>
+        <input id="new-password" type="password" autocomplete="new-password" placeholder="At least 6 characters">
         <div class="row">
+          <button class="btn btn-gold" id="set-password" type="button">Save my password</button>
           <button class="btn btn-ghost" id="sign-out" type="button">Sign out</button>
         </div>
+        <p id="password-message" class="message" role="status" aria-live="polite"></p>
       </div>
       <div id="preview-banner" class="preview" hidden>
         <strong>Preview mode.</strong> The private backend isn’t connected yet, so anything you try here stays only in this browser and is <em>not</em> shared with KT. It’s just for looking around.

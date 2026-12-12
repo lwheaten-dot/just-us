@@ -859,6 +859,18 @@ async function init() {
 
   $("login-form").addEventListener("submit", submitLogin);
   $("magic-link").addEventListener("click", submitMagicLink);
+  $("set-password").addEventListener("click", async () => {
+    const password = $("new-password").value;
+    if (password.length < 6) {
+      $("password-message").textContent = "Use at least 6 characters, baby.";
+      return;
+    }
+    const { error } = await supabase.auth.updateUser({ password });
+    $("password-message").textContent = error
+      ? "That password didn’t save. Try once more."
+      : "Saved. You can use that password next time you come in.";
+    if (!error) $("new-password").value = "";
+  });
   $("sign-out").addEventListener("click", async () => {
     await supabase.auth.signOut();
     me = null;
