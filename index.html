@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Italiana&family=Jost:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=spiritual-glow-1">
+  <link rel="stylesheet" href="styles.css?v=luxury-2">
 </head>
 <body>
   <div class="glow" aria-hidden="true"></div>
@@ -60,7 +60,7 @@
 
     <div id="app" hidden>
       <!-- Gentle taps -->
-      <section class="card" aria-labelledby="taps-heading">
+      <section class="card" id="taps" aria-labelledby="taps-heading">
         <h2 id="taps-heading">Say it without words</h2>
         <p class="soft">One tap. That’s all. Nobody owes a reply.</p>
         <div class="tap-grid">
@@ -78,7 +78,7 @@
       </section>
 
       <!-- Daily scripture -->
-      <section class="card daily-word" aria-labelledby="daily-word-heading">
+      <section class="card daily-word" id="scripture" aria-labelledby="daily-word-heading">
         <p class="daily-word-kicker">A word for today</p>
         <h2 id="daily-word-heading">Today’s Scripture</h2>
         <blockquote id="daily-verse" class="daily-verse"></blockquote>
@@ -128,7 +128,7 @@
       </section>
 
       <!-- Sealed notes -->
-      <section class="card" aria-labelledby="notes-heading">
+      <section class="card" id="notes" aria-labelledby="notes-heading">
         <h2 id="notes-heading">Sealed notes</h2>
         <p class="soft">Written for one pair of eyes. A sealed note stays hidden until the person it’s for chooses to open it — no rush, ever.</p>
         <div id="notes-list" class="stack"></div>
@@ -140,7 +140,7 @@
       </section>
 
       <!-- Question of the day (optional) -->
-      <section class="card" aria-labelledby="question-heading">
+      <section class="card" id="question" aria-labelledby="question-heading">
         <h2 id="question-heading">Question of the day</h2>
         <p class="soft">Only if you feel like it. Skipping is always allowed — this is not homework.</p>
         <details id="question-details">
@@ -156,7 +156,7 @@
       </section>
 
       <!-- Date jar -->
-      <section class="card" aria-labelledby="date-heading">
+      <section class="card" id="date-jar" aria-labelledby="date-heading">
         <h2 id="date-heading">Date Jar</h2>
         <p class="soft">For whenever. No date has to be picked today.</p>
         <div class="chip-row" id="date-vibes" role="group" aria-label="Date vibe"></div>
@@ -217,6 +217,13 @@
           </div>
         </form>
       </section>
+      <nav class="bottom-nav" aria-label="Just Us sections">
+        <a href="#taps">Us</a>
+        <a href="#scripture">Scripture</a>
+        <a href="#notes">Notes</a>
+        <a href="#question">Question</a>
+        <a href="#date-jar">Date Jar</a>
+      </nav>
     </div>
 
     <p id="global-message" class="message center" role="status" aria-live="polite"></p>
@@ -229,7 +236,7 @@
   <!-- config.js is created from config.example.js during setup.
        It holds only the Supabase URL + publishable/anon key.
        Never put a service_role key or database password here. -->
-  <script src="config.js?v=spiritual-glow-1"></script>
-  <script src="app.js?v=spiritual-glow-1"></script>
+  <script src="config.js?v=luxury-2"></script>
+  <script src="app.js?v=luxury-2"></script>
 </body>
 </html>
