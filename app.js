@@ -144,7 +144,8 @@ let data = {
   answers: [],
   savedIdeas: [],
   memories: [],
-  songs: []
+  songs: [],
+  prayers: []
 };
 
 let selectedMood = "";
@@ -195,7 +196,7 @@ function previewLoad() {
   return {
     settings: { countdown_label: "", countdown_date: null },
     taps: [], moods: [], encouragements: [], notes: [],
-    answers: [], savedIdeas: [], memories: [], songs: []
+    answers: [], savedIdeas: [], memories: [], songs: [], prayers: []
   };
 }
 
@@ -249,6 +250,9 @@ async function loadAll() {
   data.savedIdeas = ideas.data || [];
   data.memories = memories.data || [];
   data.songs = songs.data || [];
+  const prayers = await supabase.from("prayer_requests").select("*").order("created_at", { ascending: false }).limit(30);
+  data.prayers = prayers.error ? [] : (prayers.data || []);
+  data.prayersReady = !prayers.error;
   renderAll();
 }
 
@@ -403,10 +407,39 @@ function renderSongs() {
     : `<p class="soft">No songs yet. Add the one that sounds like y’all.</p>`;
 }
 
+
+function renderPrayers() {
+  const list = $("prayer-list");
+  if (!list) return;
+  if (!preview && data.prayersReady === false) {
+    list.innerHTML = `<p class="soft">Prayer requests are almost ready — one small setup step is left.</p>`;
+    return;
+  }
+  list.innerHTML = (data.prayers || []).length
+    ? data.prayers.map((p) => {
+        const prayed = p.prayed_at
+          ? `<p class="soft small">${esc(NAMES[p.prayed_by] || "Your person")} prayed for this · ${esc(formatWhen(p.prayed_at))}</p>`
+          : "";
+        const action = p.from_role !== me && !p.prayed_at
+          ? `<button class="btn btn-gold" data-action="prayed" data-id="${esc(p.id)}" type="button">I prayed for you</button>`
+          : "";
+        const remove = p.from_role === me
+          ? `<button class="btn btn-ghost" data-action="delete-prayer" data-id="${esc(p.id)}" type="button">Remove</button>`
+          : "";
+        return entryHtml(
+          `${NAMES[p.from_role]} asked for prayer · ${formatWhen(p.created_at)}`,
+          `<p>${esc(p.body)}</p>${prayed}`,
+          action + remove
+        );
+      }).join("")
+    : `<p class="soft">No prayer requests yet. This is a safe place to ask.</p>`;
+}
+
 function renderAll() {
   renderCountdown();
   renderTaps();
   renderDailyWord();
+  renderPrayers();
   renderEncouragements();
   renderMoods();
   renderNotes();
@@ -436,6 +469,46 @@ async function sendTap(kind) {
       : `Sent. ${NAMES[OTHER[me]]} knows you’re here — no reply owed. 🤎`;
   } catch (err) {
     status.textContent = "That tap didn’t go through. " + (err.message || "");
+  }
+}
+
+
+async function submitPrayerRequest(body) {
+  const clean = String(body || "").trim();
+  if (!clean) return;
+  try {
+    if (preview) {
+      data.prayers = data.prayers || [];
+      data.prayers.unshift({ id: uid(), from_role: me, body: clean, prayed_by: null, prayed_at: null, created_at: new Date().toISOString() });
+      previewSave(); renderPrayers();
+    } else {
+      const { error } = await supabase.from("prayer_requests").insert({ from_role: me, body: clean });
+      if (error) throw error;
+      await refresh();
+    }
+    $("prayer-body").value = "";
+    $("prayer-status").textContent = `Left for ${NAMES[OTHER[me]]}. You don’t have to carry this alone. 🤎`;
+  } catch (err) {
+    $("prayer-status").textContent = "That prayer request didn’t save yet. " + (err.message || "");
+  }
+}
+
+async function markPrayed(id) {
+  try {
+    if (preview) {
+      const item = (data.prayers || []).find((p) => p.id === id);
+      if (item) { item.prayed_by = me; item.prayed_at = new Date().toISOString(); }
+      previewSave(); renderPrayers();
+    } else {
+      const { error } = await supabase.from("prayer_requests")
+        .update({ prayed_by: me, prayed_at: new Date().toISOString() })
+        .eq("id", id);
+      if (error) throw error;
+      await refresh();
+    }
+    $("prayer-status").textContent = `Covered in prayer. ${NAMES[OTHER[me]]} will see you prayed. 🤎`;
+  } catch (err) {
+    $("prayer-status").textContent = "That didn’t save yet. " + (err.message || "");
   }
 }
 
@@ -632,6 +705,7 @@ async function saveCountdown(label, date) {
 async function deleteRow(action, id) {
   const tables = {
     "delete-encouragement": ["encouragement_notes", "encouragements"],
+    "delete-prayer": ["prayer_requests", "prayers"],
     "delete-idea": ["saved_date_ideas", "savedIdeas"],
     "delete-memory": ["memories", "memories"],
     "delete-song": ["songs", "songs"]
@@ -803,6 +877,11 @@ function wire() {
   buildChips();
   $("tap-thinking").addEventListener("click", () => sendTap("thinking"));
   $("tap-support").addEventListener("click", () => sendTap("support"));
+  $("pray-for-me").addEventListener("click", () => submitPrayerRequest("Please pray for me today."));
+  $("prayer-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitPrayerRequest($("prayer-body").value);
+  });
   $("encouragement-form").addEventListener("submit", submitEncouragement);
   $("mood-form").addEventListener("submit", submitMood);
   $("note-form").addEventListener("submit", submitNote);
@@ -823,6 +902,7 @@ function wire() {
     const btn = event.target.closest("[data-action]");
     if (!btn) return;
     if (btn.dataset.action === "open-note") openNote(btn.dataset.id);
+    else if (btn.dataset.action === "prayed") markPrayed(btn.dataset.id);
     else deleteRow(btn.dataset.action, btn.dataset.id);
   });
 
