@@ -570,3 +570,20 @@ body::before {
 }
 .masthead { background: linear-gradient(180deg, rgba(18,2,8,0.62), rgba(18,2,8,0.38)); }
 .card { background: linear-gradient(165deg, rgba(35,5,14,0.9), rgba(12,1,6,0.94)); }
+
+
+/* Compact bottom menu */
+.bottom-nav {
+  width: min(520px, calc(100% - 36px));
+  bottom: max(10px, env(safe-area-inset-bottom));
+}
+.bottom-nav a {
+  padding: 9px 3px;
+  font-size: 0.62rem;
+  letter-spacing: 0.07em;
+}
+footer { padding-bottom: 82px; }
+@media (max-width: 520px) {
+  .bottom-nav { width: calc(100% - 44px); }
+  .bottom-nav a { font-size: 0.58rem; padding: 8px 2px; }
+}
