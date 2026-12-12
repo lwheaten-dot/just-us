@@ -1,0 +1,817 @@
+"use strict";
+
+/* Just Us — Toy & KT
+   Two modes:
+   - Preview mode (no real config.js): data lives only in this
+     browser's localStorage. NOT shared, NOT private. For looking.
+   - Live mode (config.js filled in): Supabase Auth magic-link
+     sign-in + Postgres Row Level Security. Only the two
+     allowlisted emails in the database can read or write.
+   Sealed note bodies are never sent to the recipient's browser
+   until they open the note (enforced by RPCs in schema.sql). */
+
+const NAMES = { toy: "Toy", kt: "KT" };
+const OTHER = { toy: "kt", kt: "toy" };
+
+const QUESTIONS = [
+  "What is one thing you want me to always be honest with you about, even when it is hard?",
+  "When life gets heavy, what actually helps you — space, closeness, words, or quiet company?",
+  "What is something small I do that makes you feel cared for?",
+  "What are you carrying right now that you have not said out loud?",
+  "What does feeling chosen look like to you, in everyday life?",
+  "What is a fear you have about us that you want us to handle gently?",
+  "When do you feel most at peace with me?",
+  "What is one way I can support your dreams without adding pressure?",
+  "What did love look like in the home you grew up in — and what do you want to do differently?",
+  "What is something you are proud of that nobody claps for?",
+  "How do you like to be comforted when you are stressed?",
+  "What is one thing you need more of from me, and one thing you need less of?",
+  "What does a good, ordinary day together look like to you?",
+  "What is a memory of us you replay when you need a smile?",
+  "Where do you hope we are a year from now — honestly, no pressure?",
+  "What is something you have never told anyone that you might tell me someday?",
+  "How can we disagree without it turning into distance?",
+  "What makes you feel respected by me?",
+  "What is one burden you wish you did not have to carry alone?",
+  "When you pull away, what is usually going on underneath?",
+  "What is a small ritual you would love for us to have?",
+  "What do you want me to understand about your past that shapes you now?",
+  "How do you know when you are truly loved — what proves it to you?",
+  "What is one thing we do well already that you never want us to lose?",
+  "If money and time were handled, what would we do this month?",
+  "What does rest look like for you, and how can I protect it?",
+  "What is something you want us to pray about, hope for, or work toward together?",
+  "Finish this sentence: I feel closest to you when…"
+];
+
+const DATE_IDEAS = {
+  sweet: [
+    "Sunset drive with your favorite playlist and no destination.",
+    "Coffee and a slow walk somewhere pretty, phones away.",
+    "Write each other a short note and trade them over dessert.",
+    "Strawberries, something sparkling, and a blanket under the sky.",
+    "Visit a bookstore and pick a book for each other.",
+    "Golden-hour photos of each other, just because.",
+    "Breakfast date before the world wakes up.",
+    "Slow dance in the kitchen to one song that is yours."
+  ],
+  fun: [
+    "Arcade rematch — loser buys ice cream.",
+    "Thrift-store challenge: best outfit for each other under $15.",
+    "Mini golf with ridiculous stakes.",
+    "Try a cuisine neither of you has had before.",
+    "Karaoke duet, full commitment, no judgment.",
+    "Farmers market scavenger hunt for tonight's dinner.",
+    "Bowling, but every strike earns a compliment.",
+    "Tourist day in your own city — photos at every landmark."
+  ],
+  flirty: [
+    "Candlelit dinner at home, dressed up like it is a reservation.",
+    "Dessert first, somewhere dim and pretty.",
+    "Slow evening, good music, and questions you have never asked.",
+    "A drive at night with the windows down and hands held.",
+    "Cook something indulgent together and feed each other bites.",
+    "Rooftop or patio drinks as the city lights come on.",
+    "Trade massages with a timer — no phones, soft music.",
+    "Get ready separately and meet like it is the first date."
+  ],
+  "stay-in": [
+    "Blanket fort, takeout, and a movie one of you loved as a kid.",
+    "Cook a comfort meal together, slowly, with music on.",
+    "Board game or card game tournament, best of five.",
+    "Stargazing from the yard or balcony with hot drinks.",
+    "Spa night at home — face masks, foot soaks, zero rushing.",
+    "Rewatch the first thing you ever watched together.",
+    "Breakfast for dinner and an early night, no alarms.",
+    "Build a playlist for each other and just listen, together."
+  ]
+};
+
+const MOODS = ["Good", "Okay", "Tired", "Stressed", "Heavy", "Hopeful", "Quiet", "Need you"];
+
+const $ = (id) => document.getElementById(id);
+const config = window.JUST_US_CONFIG || {};
+const configReady =
+  typeof config.supabaseUrl === "string" &&
+  config.supabaseUrl.startsWith("https://") &&
+  !config.supabaseUrl.includes("YOUR-PROJECT") &&
+  typeof config.supabaseAnonKey === "string" &&
+  config.supabaseAnonKey.length > 20 &&
+  !config.supabaseAnonKey.includes("YOUR-");
+
+let preview = !configReady;
+let supabase = null;
+let me = preview ? (localStorage.getItem("just-us-preview-role") || "toy") : null;
+
+let data = {
+  settings: { countdown_label: "", countdown_date: null },
+  taps: [],
+  moods: [],
+  encouragements: [],
+  notes: [],
+  answers: [],
+  savedIdeas: [],
+  memories: [],
+  songs: []
+};
+
+let selectedMood = "";
+let selectedVibe = "sweet";
+let currentIdea = "";
+
+function esc(value) {
+  return String(value == null ? "" : value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function todayKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function questionForToday() {
+  const dayNumber = Math.floor(Date.now() / 86400000);
+  return QUESTIONS[((dayNumber % QUESTIONS.length) + QUESTIONS.length) % QUESTIONS.length];
+}
+
+function formatWhen(iso) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" }) +
+    " · " + date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function say(message) {
+  $("global-message").textContent = message || "";
+}
+
+/* ---------------- Preview store (browser-only) ---------------- */
+
+const PREVIEW_KEY = "just-us-preview-v1";
+
+function previewLoad() {
+  try {
+    const raw = localStorage.getItem(PREVIEW_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* fresh preview */ }
+  return {
+    settings: { countdown_label: "", countdown_date: null },
+    taps: [], moods: [], encouragements: [], notes: [],
+    answers: [], savedIdeas: [], memories: [], songs: []
+  };
+}
+
+function previewSave() {
+  localStorage.setItem(PREVIEW_KEY, JSON.stringify(data));
+}
+
+function uid() {
+  return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+}
+
+/* ---------------- Data loading ---------------- */
+
+async function loadAll() {
+  if (preview) {
+    const stored = previewLoad();
+    data = stored;
+    // Simulate sealed behavior in preview: recipient sees no body.
+    data.notes = stored.notes.map((n) => ({
+      ...n,
+      body: (n.opened_at || n.from_role === me) ? n.body : null,
+      _sealedBody: n.body
+    }));
+    renderAll();
+    return;
+  }
+
+  const [settings, taps, moods, encouragements, notes, answers, ideas, memories, songs] =
+    await Promise.all([
+      supabase.from("settings").select("*").eq("id", 1).single(),
+      supabase.from("taps").select("*").order("created_at", { ascending: false }).limit(60),
+      supabase.from("mood_checkins").select("*").order("created_at", { ascending: false }).limit(20),
+      supabase.from("encouragement_notes").select("*").order("created_at", { ascending: false }).limit(30),
+      supabase.rpc("list_love_notes"),
+      supabase.from("question_answers").select("*").eq("day", todayKey()),
+      supabase.from("saved_date_ideas").select("*").order("created_at", { ascending: false }).limit(30),
+      supabase.from("memories").select("*").order("created_at", { ascending: false }).limit(50),
+      supabase.from("songs").select("*").order("created_at", { ascending: false }).limit(50)
+    ]);
+
+  const firstError = [settings, taps, moods, encouragements, notes, answers, ideas, memories, songs]
+    .find((r) => r.error);
+  if (firstError) throw firstError.error;
+
+  data.settings = settings.data || { countdown_label: "", countdown_date: null };
+  data.taps = taps.data || [];
+  data.moods = moods.data || [];
+  data.encouragements = encouragements.data || [];
+  data.notes = notes.data || [];
+  data.answers = answers.data || [];
+  data.savedIdeas = ideas.data || [];
+  data.memories = memories.data || [];
+  data.songs = songs.data || [];
+  renderAll();
+}
+
+async function refresh(message) {
+  try {
+    await loadAll();
+    if (message) say(message);
+  } catch (err) {
+    say("Something hiccuped loading your space. " + (err.message || ""));
+  }
+}
+
+/* ---------------- Rendering ---------------- */
+
+function renderCountdown() {
+  const { countdown_label, countdown_date } = data.settings || {};
+  const line = $("countdown-line");
+  if (!countdown_date) {
+    line.textContent = "No countdown set — and that’s okay. Being here is enough.";
+  } else {
+    const target = new Date(countdown_date + "T12:00:00");
+    const now = new Date();
+    const days = Math.round((target - new Date(todayKey(now) + "T12:00:00")) / 86400000);
+    const label = countdown_label || "Us";
+    if (days > 1) line.textContent = `${days} days until ${label} 🤎`;
+    else if (days === 1) line.textContent = `Tomorrow: ${label} 🤎`;
+    else if (days === 0) line.textContent = `Today is the day: ${label} 🤎`;
+    else line.textContent = `${label} — a memory worth keeping 🤎`;
+  }
+  $("countdown-label").value = countdown_label || "";
+  $("countdown-date").value = countdown_date || "";
+}
+
+function renderTaps() {
+  const today = todayKey();
+  const todays = data.taps.filter((t) => todayKey(new Date(t.created_at)) === today);
+  const count = (role, kind) => todays.filter((t) => t.from_role === role && t.kind === kind).length;
+  const parts = [];
+  for (const role of ["toy", "kt"]) {
+    const thinking = count(role, "thinking");
+    const support = count(role, "support");
+    if (thinking) parts.push(`${NAMES[role]} thought of you ${thinking}× today`);
+    if (support) parts.push(`${NAMES[role]} said “I’m here” ${support}× today`);
+  }
+  $("tap-counts").textContent = parts.length ? parts.join(" · ") : "No taps yet today. The first one is yours to send.";
+}
+
+function entryHtml(meta, bodyHtml, extraHtml = "") {
+  return `<article class="entry"><p class="meta">${esc(meta)}</p>${bodyHtml}${extraHtml}</article>`;
+}
+
+function renderEncouragements() {
+  $("encouragement-list").innerHTML = data.encouragements.length
+    ? data.encouragements.map((n) => entryHtml(
+        `${NAMES[n.from_role]} · ${formatWhen(n.created_at)}`,
+        `<p>${esc(n.body)}</p>`,
+        n.from_role === me ? `<button class="btn btn-ghost" data-action="delete-encouragement" data-id="${esc(n.id)}" type="button">Remove</button>` : ""
+      )).join("")
+    : `<p class="soft">Nothing here yet. The first kind word could be yours.</p>`;
+}
+
+function renderMoods() {
+  const latest = {};
+  for (const mood of data.moods) {
+    if (!latest[mood.from_role]) latest[mood.from_role] = mood;
+  }
+  const roles = ["toy", "kt"].filter((r) => latest[r]);
+  $("mood-latest").innerHTML = roles.length
+    ? roles.map((r) => entryHtml(
+        `${NAMES[r]} · ${formatWhen(latest[r].created_at)}`,
+        `<p><strong>${esc(latest[r].mood)}</strong>${latest[r].note ? ` — ${esc(latest[r].note)}` : ""}</p>`
+      )).join("")
+    : `<p class="soft">No check-ins yet. No rush.</p>`;
+}
+
+function renderNotes() {
+  $("notes-list").innerHTML = data.notes.length
+    ? data.notes.map((n) => {
+        const mine = n.from_role === me;
+        const sealedForMe = !n.opened_at && !mine;
+        if (sealedForMe) {
+          return `<article class="entry sealed">
+            <p class="meta">Sealed for you · from ${esc(NAMES[n.from_role])} · ${esc(formatWhen(n.created_at))}</p>
+            <p>Something written just for you is waiting. Open it whenever your heart is ready — there is no deadline on love.</p>
+            <button class="btn btn-gold" data-action="open-note" data-id="${esc(n.id)}" type="button">Open when you’re ready</button>
+          </article>`;
+        }
+        const status = n.opened_at ? `Opened ${formatWhen(n.opened_at)}` : "Sealed, waiting for them";
+        return entryHtml(
+          `${NAMES[n.from_role]} → ${NAMES[n.to_role]} · ${status}`,
+          `<p>${esc(n.body || "")}</p>`
+        );
+      }).join("")
+    : `<p class="soft">No sealed notes yet.</p>`;
+}
+
+function renderQuestion() {
+  $("question-text").textContent = questionForToday();
+  const byRole = {};
+  for (const a of data.answers) byRole[a.from_role] = a;
+  $("question-answers").innerHTML = ["toy", "kt"].map((role) => byRole[role]
+    ? entryHtml(`${NAMES[role]} answered`, `<p>${esc(byRole[role].body)}</p>`)
+    : entryHtml(`${NAMES[role]}`, `<p class="soft">Hasn’t answered — and that’s allowed.</p>`)
+  ).join("");
+  if (byRole[me] && document.activeElement !== $("question-body")) {
+    $("question-body").value = byRole[me].body;
+  }
+}
+
+function renderIdeas() {
+  $("date-saved").innerHTML = data.savedIdeas.length
+    ? data.savedIdeas.map((i) => entryHtml(
+        `Kept idea · ${i.vibe} · saved by ${NAMES[i.saved_by]}`,
+        `<p>${esc(i.idea)}</p>`,
+        `<button class="btn btn-ghost" data-action="delete-idea" data-id="${esc(i.id)}" type="button">Remove</button>`
+      )).join("")
+    : "";
+}
+
+function renderMemories() {
+  $("memories-list").innerHTML = data.memories.length
+    ? data.memories.map((m) => entryHtml(
+        `${m.memory_date || formatWhen(m.created_at)} · kept by ${NAMES[m.created_by]}`,
+        `<p><strong>${esc(m.title)}</strong></p>${m.story ? `<p>${esc(m.story)}</p>` : ""}`,
+        m.created_by === me ? `<button class="btn btn-ghost" data-action="delete-memory" data-id="${esc(m.id)}" type="button">Remove</button>` : ""
+      )).join("")
+    : `<p class="soft">Your first memory together goes here, whenever you’re ready.</p>`;
+}
+
+function renderSongs() {
+  $("songs-list").innerHTML = data.songs.length
+    ? data.songs.map((s) => {
+        const safeUrl = /^https?:\/\//i.test(s.url || "") ? s.url : "";
+        return entryHtml(
+          `Added by ${NAMES[s.added_by]}`,
+          `<p><strong>${esc(s.title)}</strong>${s.artist ? ` — ${esc(s.artist)}` : ""}</p>
+           ${s.why ? `<p>${esc(s.why)}</p>` : ""}
+           ${safeUrl ? `<p><a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Listen together</a></p>` : ""}`,
+          s.added_by === me ? `<button class="btn btn-ghost" data-action="delete-song" data-id="${esc(s.id)}" type="button">Remove</button>` : ""
+        );
+      }).join("")
+    : `<p class="soft">No songs yet. Add the one that sounds like y’all.</p>`;
+}
+
+function renderAll() {
+  renderCountdown();
+  renderTaps();
+  renderEncouragements();
+  renderMoods();
+  renderNotes();
+  renderQuestion();
+  renderIdeas();
+  renderMemories();
+  renderSongs();
+  $("preview-toy").setAttribute("aria-pressed", String(me === "toy"));
+  $("preview-kt").setAttribute("aria-pressed", String(me === "kt"));
+}
+
+/* ---------------- Actions ---------------- */
+
+async function sendTap(kind) {
+  const status = $("tap-status");
+  try {
+    if (preview) {
+      data.taps.unshift({ id: uid(), from_role: me, kind, created_at: new Date().toISOString() });
+      previewSave(); renderTaps();
+    } else {
+      const { error } = await supabase.from("taps").insert({ from_role: me, kind });
+      if (error) throw error;
+      await refresh();
+    }
+    status.textContent = kind === "thinking"
+      ? `Sent. ${NAMES[OTHER[me]]} will see you were thinking of them. 🤎`
+      : `Sent. ${NAMES[OTHER[me]]} knows you’re here — no reply owed. 🤎`;
+  } catch (err) {
+    status.textContent = "That tap didn’t go through. " + (err.message || "");
+  }
+}
+
+async function submitEncouragement(event) {
+  event.preventDefault();
+  const body = $("encouragement-body").value.trim();
+  if (!body) return;
+  try {
+    if (preview) {
+      data.encouragements.unshift({ id: uid(), from_role: me, body, created_at: new Date().toISOString() });
+      previewSave(); renderEncouragements();
+    } else {
+      const { error } = await supabase.from("encouragement_notes").insert({ from_role: me, body });
+      if (error) throw error;
+      await refresh();
+    }
+    $("encouragement-body").value = "";
+    say("Encouragement left where they’ll find it. 🤎");
+  } catch (err) { say("Couldn’t save that. " + (err.message || "")); }
+}
+
+async function submitMood(event) {
+  event.preventDefault();
+  if (!selectedMood) { say("Pick the word that fits today — one tap is enough."); return; }
+  const note = $("mood-note").value.trim();
+  try {
+    if (preview) {
+      data.moods.unshift({ id: uid(), from_role: me, mood: selectedMood, note, created_at: new Date().toISOString() });
+      previewSave(); renderMoods();
+    } else {
+      const { error } = await supabase.from("mood_checkins").insert({ from_role: me, mood: selectedMood, note });
+      if (error) throw error;
+      await refresh();
+    }
+    $("mood-note").value = "";
+    say("Checked in. Thank you for being honest here.");
+  } catch (err) { say("Couldn’t check in. " + (err.message || "")); }
+}
+
+async function submitNote(event) {
+  event.preventDefault();
+  const body = $("note-body").value.trim();
+  if (!body) return;
+  try {
+    if (preview) {
+      data.notes.unshift({
+        id: uid(), from_role: me, to_role: OTHER[me], body,
+        opened_at: null, created_at: new Date().toISOString()
+      });
+      previewSave();
+      await loadAll();
+    } else {
+      const { error } = await supabase.rpc("create_love_note", { p_body: body });
+      if (error) throw error;
+      await refresh();
+    }
+    $("note-body").value = "";
+    say(`Sealed for ${NAMES[OTHER[me]]}. It stays hidden until they choose to open it. 💌`);
+  } catch (err) { say("Couldn’t seal that note. " + (err.message || "")); }
+}
+
+async function openNote(id) {
+  try {
+    if (preview) {
+      const stored = previewLoad();
+      const note = stored.notes.find((n) => n.id === id);
+      if (note && !note.opened_at) note.opened_at = new Date().toISOString();
+      localStorage.setItem(PREVIEW_KEY, JSON.stringify(stored));
+      await loadAll();
+    } else {
+      const { error } = await supabase.rpc("open_love_note", { p_note_id: id });
+      if (error) throw error;
+      await refresh();
+    }
+    say("Opened. Take your time with those words. 🤎");
+  } catch (err) { say("Couldn’t open that note. " + (err.message || "")); }
+}
+
+async function submitAnswer(event) {
+  event.preventDefault();
+  const body = $("question-body").value.trim();
+  if (!body) return;
+  const day = todayKey();
+  const question = questionForToday();
+  try {
+    if (preview) {
+      data.answers = data.answers.filter((a) => !(a.day === day && a.from_role === me));
+      data.answers.push({ day, from_role: me, question_text: question, body });
+      previewSave(); renderQuestion();
+    } else {
+      const { error } = await supabase.from("question_answers").upsert(
+        { day, from_role: me, question_text: question, body, updated_at: new Date().toISOString() },
+        { onConflict: "day,from_role" }
+      );
+      if (error) throw error;
+      await refresh();
+    }
+    say("Answer saved. Honest beats perfect, every time.");
+  } catch (err) { say("Couldn’t save your answer. " + (err.message || "")); }
+}
+
+function drawIdea() {
+  const list = DATE_IDEAS[selectedVibe];
+  let next = list[Math.floor(Math.random() * list.length)];
+  if (list.length > 1) {
+    while (next === currentIdea) next = list[Math.floor(Math.random() * list.length)];
+  }
+  currentIdea = next;
+  $("date-idea").textContent = currentIdea;
+  $("date-save").hidden = false;
+}
+
+async function saveIdea() {
+  if (!currentIdea) return;
+  try {
+    if (preview) {
+      data.savedIdeas.unshift({ id: uid(), vibe: selectedVibe, idea: currentIdea, saved_by: me, created_at: new Date().toISOString() });
+      previewSave(); renderIdeas();
+    } else {
+      const { error } = await supabase.from("saved_date_ideas")
+        .insert({ vibe: selectedVibe, idea: currentIdea, saved_by: me });
+      if (error) throw error;
+      await refresh();
+    }
+    say("Kept in the Date Jar for whenever. 🤎");
+  } catch (err) { say("Couldn’t keep that idea. " + (err.message || "")); }
+}
+
+async function submitMemory(event) {
+  event.preventDefault();
+  const title = $("memory-title").value.trim();
+  if (!title) { say("Give the memory a little title first."); return; }
+  const payload = {
+    title,
+    story: $("memory-story").value.trim(),
+    memory_date: $("memory-date").value || null,
+    created_by: me
+  };
+  try {
+    if (preview) {
+      data.memories.unshift({ id: uid(), ...payload, created_at: new Date().toISOString() });
+      previewSave(); renderMemories();
+    } else {
+      const { error } = await supabase.from("memories").insert(payload);
+      if (error) throw error;
+      await refresh();
+    }
+    event.target.reset();
+    say("Memory kept. 🤎");
+  } catch (err) { say("Couldn’t keep that memory. " + (err.message || "")); }
+}
+
+async function submitSong(event) {
+  event.preventDefault();
+  const title = $("song-title").value.trim();
+  if (!title) { say("What’s the song called?"); return; }
+  const payload = {
+    title,
+    artist: $("song-artist").value.trim(),
+    why: $("song-why").value.trim(),
+    url: $("song-url").value.trim(),
+    added_by: me
+  };
+  try {
+    if (preview) {
+      data.songs.unshift({ id: uid(), ...payload, created_at: new Date().toISOString() });
+      previewSave(); renderSongs();
+    } else {
+      const { error } = await supabase.from("songs").insert(payload);
+      if (error) throw error;
+      await refresh();
+    }
+    event.target.reset();
+    say("Added to Our Soundtrack. 🎶");
+  } catch (err) { say("Couldn’t add that song. " + (err.message || "")); }
+}
+
+async function saveCountdown(label, date) {
+  try {
+    if (preview) {
+      data.settings = { countdown_label: label, countdown_date: date };
+      previewSave(); renderCountdown();
+    } else {
+      const { error } = await supabase.from("settings")
+        .update({ countdown_label: label, countdown_date: date, updated_by: me, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+      if (error) throw error;
+      await refresh();
+    }
+    say(date ? "Countdown saved. Something sweet to look toward. 🤎" : "Countdown cleared. No pressure, ever.");
+  } catch (err) { say("Couldn’t save the countdown. " + (err.message || "")); }
+}
+
+async function deleteRow(action, id) {
+  const tables = {
+    "delete-encouragement": ["encouragement_notes", "encouragements"],
+    "delete-idea": ["saved_date_ideas", "savedIdeas"],
+    "delete-memory": ["memories", "memories"],
+    "delete-song": ["songs", "songs"]
+  };
+  const [table, key] = tables[action];
+  try {
+    if (preview) {
+      data[key] = data[key].filter((row) => row.id !== id);
+      previewSave(); renderAll();
+    } else {
+      const { error } = await supabase.from(table).delete().eq("id", id);
+      if (error) throw error;
+      await refresh();
+    }
+    say("Removed.");
+  } catch (err) { say("Couldn’t remove that. " + (err.message || "")); }
+}
+
+/* ---------------- Breathing ---------------- */
+
+let breathTimers = [];
+let breathInterval = null;
+
+function stopBreathing(finished) {
+  breathTimers.forEach(clearTimeout);
+  breathTimers = [];
+  if (breathInterval) clearInterval(breathInterval);
+  breathInterval = null;
+  const circle = $("breath-circle");
+  circle.className = "breath-circle";
+  $("breath-text").textContent = finished ? "You did it. 🤎" : "Ready when you are";
+  $("breath-timer").textContent = finished
+    ? "Sixty seconds, just for you. Whatever today holds, you don’t carry it alone."
+    : "";
+  $("breath-start").hidden = false;
+  $("breath-stop").hidden = true;
+}
+
+function startBreathing() {
+  stopBreathing(false);
+  $("breath-start").hidden = true;
+  $("breath-stop").hidden = false;
+  const circle = $("breath-circle");
+  const text = $("breath-text");
+  const startedAt = Date.now();
+  const totalMs = 60000;
+
+  breathInterval = setInterval(() => {
+    const left = Math.max(0, Math.ceil((totalMs - (Date.now() - startedAt)) / 1000));
+    $("breath-timer").textContent = left > 0 ? `${left} seconds of quiet left` : "";
+  }, 250);
+
+  const phases = [
+    ["inhale", "Breathe in…", 4000],
+    ["hold", "Hold, gently…", 4000],
+    ["exhale", "Let it go…", 6000]
+  ];
+
+  function runPhase(index, elapsed) {
+    if (elapsed >= totalMs) { stopBreathing(true); return; }
+    const [cls, label, duration] = phases[index % phases.length];
+    circle.className = "breath-circle " + cls;
+    text.textContent = label;
+    const wait = Math.min(duration, totalMs - elapsed);
+    breathTimers.push(setTimeout(() => runPhase(index + 1, elapsed + duration), wait));
+  }
+  runPhase(0, 0);
+}
+
+/* ---------------- Auth ---------------- */
+
+function showSignedIn(email) {
+  $("auth-body").hidden = true;
+  $("session-body").hidden = false;
+  $("session-line").textContent =
+    `You’re in as ${NAMES[me]} (${email}). This space is only for Toy & KT.`;
+  $("app").hidden = false;
+}
+
+function showSignedOut(message) {
+  $("auth-body").hidden = false;
+  $("session-body").hidden = true;
+  $("app").hidden = true;
+  if (message) $("auth-message").textContent = message;
+}
+
+async function handleSession(session) {
+  if (!session) { showSignedOut(); return; }
+  const email = (session.user.email || "").toLowerCase();
+  const { data: rows, error } = await supabase.rpc("get_my_role");
+  if (error || !rows || rows.length === 0) {
+    me = null;
+    $("auth-body").hidden = true;
+    $("session-body").hidden = false;
+    $("session-line").textContent =
+      `You signed in as ${email}, but this little place is only for Toy & KT. If that’s you, ask Toy to check the email on the allowlist.`;
+    $("app").hidden = true;
+    return;
+  }
+  me = rows[0].role;
+  showSignedIn(email);
+  await refresh();
+}
+
+async function submitLogin(event) {
+  event.preventDefault();
+  const email = $("email").value.trim().toLowerCase();
+  const allowed = [config.toyEmail, config.ktEmail]
+    .filter((e) => e && !e.includes("example.com"))
+    .map((e) => e.toLowerCase());
+  if (allowed.length && !allowed.includes(email)) {
+    $("auth-message").textContent =
+      "This little place is only for Toy & KT, so that email can’t come in. Double-check the spelling?";
+    return;
+  }
+  $("auth-message").textContent = "Sending your private sign-in link…";
+  const redirectTo = window.location.origin + window.location.pathname;
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: redirectTo }
+  });
+  $("auth-message").textContent = error
+    ? "That link didn’t send. " + error.message
+    : "Check your email — your sign-in link is on its way. It only works for you, so don’t forward it. 🤎";
+}
+
+/* ---------------- Wiring ---------------- */
+
+function buildChips() {
+  $("mood-chips").innerHTML = MOODS.map((mood) =>
+    `<button class="chip" type="button" data-mood="${esc(mood)}" aria-pressed="false">${esc(mood)}</button>`
+  ).join("");
+  $("mood-chips").addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-mood]");
+    if (!btn) return;
+    selectedMood = btn.dataset.mood;
+    document.querySelectorAll("#mood-chips .chip").forEach((chip) =>
+      chip.setAttribute("aria-pressed", String(chip === btn)));
+  });
+
+  const vibes = [["sweet", "Sweet"], ["fun", "Fun"], ["flirty", "Flirty"], ["stay-in", "Stay in"]];
+  $("date-vibes").innerHTML = vibes.map(([value, label]) =>
+    `<button class="chip" type="button" data-vibe="${value}" aria-pressed="${value === selectedVibe}">${label}</button>`
+  ).join("");
+  $("date-vibes").addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-vibe]");
+    if (!btn) return;
+    selectedVibe = btn.dataset.vibe;
+    document.querySelectorAll("#date-vibes .chip").forEach((chip) =>
+      chip.setAttribute("aria-pressed", String(chip === btn)));
+  });
+}
+
+function wire() {
+  buildChips();
+  $("tap-thinking").addEventListener("click", () => sendTap("thinking"));
+  $("tap-support").addEventListener("click", () => sendTap("support"));
+  $("encouragement-form").addEventListener("submit", submitEncouragement);
+  $("mood-form").addEventListener("submit", submitMood);
+  $("note-form").addEventListener("submit", submitNote);
+  $("question-form").addEventListener("submit", submitAnswer);
+  $("date-draw").addEventListener("click", drawIdea);
+  $("date-save").addEventListener("click", saveIdea);
+  $("memory-form").addEventListener("submit", submitMemory);
+  $("song-form").addEventListener("submit", submitSong);
+  $("countdown-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveCountdown($("countdown-label").value.trim(), $("countdown-date").value || null);
+  });
+  $("countdown-clear").addEventListener("click", () => saveCountdown("", null));
+  $("breath-start").addEventListener("click", startBreathing);
+  $("breath-stop").addEventListener("click", () => stopBreathing(false));
+
+  document.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-action]");
+    if (!btn) return;
+    if (btn.dataset.action === "open-note") openNote(btn.dataset.id);
+    else deleteRow(btn.dataset.action, btn.dataset.id);
+  });
+
+  $("preview-toy").addEventListener("click", () => setPreviewRole("toy"));
+  $("preview-kt").addEventListener("click", () => setPreviewRole("kt"));
+}
+
+function setPreviewRole(role) {
+  me = role;
+  localStorage.setItem("just-us-preview-role", role);
+  loadAll();
+  say(`Previewing as ${NAMES[role]}.`);
+}
+
+async function init() {
+  wire();
+
+  if (preview) {
+    $("preview-banner").hidden = false;
+    $("auth-body").hidden = true;
+    $("auth-heading").textContent = "A peek inside";
+    $("app").hidden = false;
+    await loadAll();
+    return;
+  }
+
+  try {
+    const module = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+    supabase = module.createClient(config.supabaseUrl, config.supabaseAnonKey);
+  } catch (err) {
+    showSignedOut("We couldn’t reach the sign-in service. Check your connection and refresh.");
+    return;
+  }
+
+  $("login-form").addEventListener("submit", submitLogin);
+  $("sign-out").addEventListener("click", async () => {
+    await supabase.auth.signOut();
+    me = null;
+    showSignedOut("Signed out. Your space will be right here when you come back. 🤎");
+  });
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  await handleSession(sessionData.session);
+  supabase.auth.onAuthStateChange((_event, session) => {
+    handleSession(session);
+  });
+}
+
+document.addEventListener("DOMContentLoaded", init);

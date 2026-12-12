@@ -1,1 +1,3 @@
-# just-us
+# Just Us
+
+A private space.

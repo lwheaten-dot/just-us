@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#3d0a18">
+  <title>Just Us — Toy &amp; KT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Italiana&family=Jost:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+
+  <header class="masthead">
+    <p class="eyebrow">For your eyes only</p>
+    <h1>Just Us</h1>
+    <p class="names">Toy <span aria-hidden="true">&amp;</span> KT</p>
+    <p class="lede">No pressure. No perfect words needed. Just a quiet little place that belongs to the two of you.</p>
+    <p id="countdown-line" class="countdown-line">No countdown set — and that’s okay. Being here is enough.</p>
+  </header>
+
+  <main>
+    <!-- Sign-in / status -->
+    <section class="card" id="auth-card" aria-labelledby="auth-heading">
+      <h2 id="auth-heading">Come on in</h2>
+      <div id="auth-body">
+        <p class="soft">Enter your email and we’ll send you a private sign-in link. No password to remember, nothing to download.</p>
+        <form id="login-form">
+          <label for="email">Your email</label>
+          <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
+          <button class="btn btn-gold" type="submit">Send my sign-in link</button>
+        </form>
+        <p id="auth-message" class="message" role="status" aria-live="polite"></p>
+      </div>
+      <div id="session-body" hidden>
+        <p class="soft" id="session-line"></p>
+        <div class="row">
+          <button class="btn btn-ghost" id="sign-out" type="button">Sign out</button>
+        </div>
+      </div>
+      <div id="preview-banner" class="preview" hidden>
+        <strong>Preview mode.</strong> The private backend isn’t connected yet, so anything you try here stays only in this browser and is <em>not</em> shared with KT. It’s just for looking around.
+        <div class="row preview-roles" role="group" aria-label="Preview as">
+          <span class="soft">Preview as:</span>
+          <button class="chip" id="preview-toy" type="button">Toy</button>
+          <button class="chip" id="preview-kt" type="button">KT</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="app" hidden>
+      <!-- Gentle taps -->
+      <section class="card" aria-labelledby="taps-heading">
+        <h2 id="taps-heading">Say it without words</h2>
+        <p class="soft">One tap. That’s all. Nobody owes a reply.</p>
+        <div class="tap-grid">
+          <button class="tap" id="tap-thinking" type="button">
+            <span class="tap-title">Thinking of you</span>
+            <span class="tap-sub">You crossed my mind</span>
+          </button>
+          <button class="tap tap-support" id="tap-support" type="button">
+            <span class="tap-title">I’m here</span>
+            <span class="tap-sub">No need to reply</span>
+          </button>
+        </div>
+        <p id="tap-status" class="message" role="status" aria-live="polite"></p>
+        <p id="tap-counts" class="soft small"></p>
+      </section>
+
+      <!-- Calm moment -->
+      <section class="card calm" aria-labelledby="calm-heading">
+        <h2 id="calm-heading">A 60-second calm moment</h2>
+        <p class="soft">For the heavy days. Breathe with the circle. Nothing else is being asked of you.</p>
+        <div class="breath-wrap" aria-hidden="true">
+          <div class="breath-circle" id="breath-circle"></div>
+          <div class="breath-text" id="breath-text">Ready when you are</div>
+        </div>
+        <p id="breath-timer" class="soft small" aria-live="polite"></p>
+        <div class="row center">
+          <button class="btn btn-gold" id="breath-start" type="button">Start breathing</button>
+          <button class="btn btn-ghost" id="breath-stop" type="button" hidden>Stop</button>
+        </div>
+      </section>
+
+      <!-- Encouragement -->
+      <section class="card" aria-labelledby="encouragement-heading">
+        <h2 id="encouragement-heading">Little encouragements</h2>
+        <p class="soft">Short, kind, open right away. For the days that need a soft word.</p>
+        <div id="encouragement-list" class="stack"></div>
+        <form id="encouragement-form" class="stack-form">
+          <label for="encouragement-body">Leave one for your person</label>
+          <textarea id="encouragement-body" rows="3" maxlength="1000" placeholder="You don’t have to carry today perfectly. I’m proud of you."></textarea>
+          <button class="btn btn-gold" type="submit">Leave encouragement</button>
+        </form>
+      </section>
+
+      <!-- Mood -->
+      <section class="card" aria-labelledby="mood-heading">
+        <h2 id="mood-heading">How’s your heart today?</h2>
+        <p class="soft">One word is plenty. “Tired” is a complete answer here.</p>
+        <div class="chip-row" id="mood-chips" role="group" aria-label="Mood choices"></div>
+        <form id="mood-form" class="stack-form">
+          <label for="mood-note">Anything you want them to know? <span class="soft">(optional)</span></label>
+          <input id="mood-note" type="text" maxlength="500" placeholder="Today was a lot. Just need quiet tonight.">
+          <button class="btn btn-gold" type="submit">Check in</button>
+        </form>
+        <div id="mood-latest" class="stack"></div>
+      </section>
+
+      <!-- Sealed notes -->
+      <section class="card" aria-labelledby="notes-heading">
+        <h2 id="notes-heading">Sealed notes</h2>
+        <p class="soft">Written for one pair of eyes. A sealed note stays hidden until the person it’s for chooses to open it — no rush, ever.</p>
+        <div id="notes-list" class="stack"></div>
+        <form id="note-form" class="stack-form">
+          <label for="note-body">Seal a note for your person</label>
+          <textarea id="note-body" rows="5" maxlength="2000" placeholder="Say it the way you’d say it if they were right here…"></textarea>
+          <button class="btn btn-gold" type="submit">Seal this note</button>
+        </form>
+      </section>
+
+      <!-- Question of the day (optional) -->
+      <section class="card" aria-labelledby="question-heading">
+        <h2 id="question-heading">Question of the day</h2>
+        <p class="soft">Only if you feel like it. Skipping is always allowed — this is not homework.</p>
+        <details id="question-details">
+          <summary>Open today’s question</summary>
+          <p id="question-text" class="question"></p>
+          <div id="question-answers" class="stack"></div>
+          <form id="question-form" class="stack-form">
+            <label for="question-body">Your answer, in your own words</label>
+            <textarea id="question-body" rows="4" maxlength="2000" placeholder="Honest beats perfect."></textarea>
+            <button class="btn btn-gold" type="submit">Save my answer</button>
+          </form>
+        </details>
+      </section>
+
+      <!-- Date jar -->
+      <section class="card" aria-labelledby="date-heading">
+        <h2 id="date-heading">Date Jar</h2>
+        <p class="soft">For whenever. No date has to be picked today.</p>
+        <div class="chip-row" id="date-vibes" role="group" aria-label="Date vibe"></div>
+        <div class="row">
+          <button class="btn btn-gold" id="date-draw" type="button">Draw an idea</button>
+          <button class="btn btn-ghost" id="date-save" type="button" hidden>Keep this one</button>
+        </div>
+        <p id="date-idea" class="idea" aria-live="polite"></p>
+        <div id="date-saved" class="stack"></div>
+      </section>
+
+      <!-- Memories -->
+      <section class="card" aria-labelledby="memories-heading">
+        <h2 id="memories-heading">Memories</h2>
+        <p class="soft">The little moments you don’t want to lose.</p>
+        <div id="memories-list" class="stack"></div>
+        <form id="memory-form" class="stack-form">
+          <label for="memory-title">Title</label>
+          <input id="memory-title" type="text" maxlength="120" placeholder="The night we laughed in the car">
+          <label for="memory-date">Date <span class="soft">(optional)</span></label>
+          <input id="memory-date" type="date">
+          <label for="memory-story">The story</label>
+          <textarea id="memory-story" rows="3" maxlength="2000" placeholder="What happened, and why it mattered…"></textarea>
+          <button class="btn btn-gold" type="submit">Keep this memory</button>
+        </form>
+      </section>
+
+      <!-- Soundtrack -->
+      <section class="card" aria-labelledby="songs-heading">
+        <h2 id="songs-heading">Our Soundtrack</h2>
+        <p class="soft">Songs that sound like the two of you.</p>
+        <div id="songs-list" class="stack"></div>
+        <form id="song-form" class="stack-form">
+          <label for="song-title">Song</label>
+          <input id="song-title" type="text" maxlength="160" placeholder="Song title">
+          <label for="song-artist">Artist</label>
+          <input id="song-artist" type="text" maxlength="160" placeholder="Artist">
+          <label for="song-why">Why it belongs to y’all <span class="soft">(optional)</span></label>
+          <input id="song-why" type="text" maxlength="500" placeholder="It was playing the first time…">
+          <label for="song-url">Listen link <span class="soft">(optional)</span></label>
+          <input id="song-url" type="url" maxlength="500" placeholder="https://…">
+          <button class="btn btn-gold" type="submit">Add to our soundtrack</button>
+        </form>
+      </section>
+
+      <!-- Countdown settings -->
+      <section class="card" aria-labelledby="countdown-heading">
+        <h2 id="countdown-heading">Countdown</h2>
+        <p class="soft">Only if there’s something sweet to count toward. Leaving it blank is perfectly fine.</p>
+        <form id="countdown-form" class="stack-form">
+          <label for="countdown-label">Counting down to</label>
+          <input id="countdown-label" type="text" maxlength="80" placeholder="Our next date">
+          <label for="countdown-date">Date</label>
+          <input id="countdown-date" type="date">
+          <div class="row">
+            <button class="btn btn-gold" type="submit">Save countdown</button>
+            <button class="btn btn-ghost" id="countdown-clear" type="button">Clear it</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <p id="global-message" class="message center" role="status" aria-live="polite"></p>
+  </main>
+
+  <footer>
+    <p>Just Toy &amp; KT. Nobody else’s business.</p>
+  </footer>
+
+  <!-- config.js is created from config.example.js during setup.
+       It holds only the Supabase URL + publishable/anon key.
+       Never put a service_role key or database password here. -->
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
