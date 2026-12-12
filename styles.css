@@ -603,3 +603,9 @@ footer { padding-bottom: 82px; }
   line-height: 1.15;
   font-weight: 600;
 }
+
+
+/* Smaller sign-in heading and countdown */
+#auth-heading { font-size: 1.45rem; letter-spacing: 0.12em; }
+#login-form .btn-gold { padding: 10px 18px; min-height: 42px; font-size: 0.74rem; }
+.countdown-line { font-size: 0.68rem; letter-spacing: 0.1em; line-height: 1.5; }
