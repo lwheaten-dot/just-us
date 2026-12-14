@@ -6,5 +6,6 @@
 // database allowlist is the real gate.
 window.JUST_US_CONFIG = {
   supabaseUrl: "https://ntchoevbtkltjxmnzywm.supabase.co",
-  supabaseAnonKey: "sb_publishable_qKQpQwOCLYqaQcySfKsJxw_xgV5lb1R"
+  supabaseAnonKey: "sb_publishable_qKQpQwOCLYqaQcySfKsJxw_xgV5lb1R",
+  vapidPublicKey: "BHWBgUyc4cWa-NkorihYBeI8GiF6VpgvUv-vYoAz7MMXx_mV_XuwiWcrVzNx5mT4N4f7POg7zi6sysyUQAqSUP4"
 };

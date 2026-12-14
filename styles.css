@@ -609,3 +609,12 @@ footer { padding-bottom: 82px; }
 #auth-heading { font-size: 1.45rem; letter-spacing: 0.12em; }
 #login-form .btn-gold { padding: 10px 18px; min-height: 42px; font-size: 0.74rem; }
 .countdown-line { font-size: 0.68rem; letter-spacing: 0.1em; line-height: 1.5; }
+
+
+/* Easy access preview: sealed banner, alerts, passkey */
+.sealed-banner { text-align: center; border-color: rgba(232,197,140,.85); box-shadow: 0 0 0 1px rgba(232,197,140,.25), 0 24px 70px rgba(0,0,0,.55); }
+.sealed-banner h2 { font-size: clamp(1.55rem, 7vw, 2.25rem); line-height: 1.12; }
+.easy-access { margin: 18px 0; padding: 16px; border: 1px solid rgba(232,197,140,.38); border-radius: 18px; background: rgba(0,0,0,.22); }
+.easy-access h3 { margin: 0 0 8px; font-family: "Playfair Display", serif; font-weight: 600; letter-spacing: .04em; }
+.bottom-nav a { position: relative; }
+.nav-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 3px; border-radius: 999px; background: #e8c58c; color: #2b0712; font-size: .68rem; font-weight: 700; vertical-align: 2px; }

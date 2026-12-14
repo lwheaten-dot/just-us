@@ -256,6 +256,13 @@ async function loadAll() {
   renderAll();
 }
 
+async function notifyPartner(kind) {
+  if (preview || !supabase) return;
+  try {
+    await supabase.functions.invoke("notify-partner", { body: { kind } });
+  } catch (e) { /* alerts are a bonus; never block the moment */ }
+}
+
 async function refresh(message) {
   try {
     await loadAll();
@@ -356,7 +363,29 @@ function renderMoods() {
     : `<p class="soft">No check-ins yet. No rush.</p>`;
 }
 
+function renderSealedBanner() {
+  const waiting = data.notes.filter((n) => !n.opened_at && n.from_role !== me);
+  const banner = $("sealed-banner");
+  const badge = $("notes-badge");
+  if (!banner || !badge) return;
+  if (!waiting.length) {
+    banner.hidden = true;
+    badge.hidden = true;
+    return;
+  }
+  const first = waiting[0];
+  $("sealed-banner-heading").textContent = `${NAMES[first.from_role]} sealed a note for you`;
+  $("sealed-banner-copy").textContent = waiting.length > 1
+    ? `${waiting.length} sealed notes are waiting. Open them whenever you’re ready. No rush, ever.`
+    : "Open it whenever you’re ready. No rush, ever.";
+  $("sealed-banner-open").dataset.id = first.id;
+  banner.hidden = sessionStorage.getItem("just-us-sealed-later") === first.id;
+  badge.textContent = String(waiting.length);
+  badge.hidden = false;
+}
+
 function renderNotes() {
+  renderSealedBanner();
   $("notes-list").innerHTML = data.notes.length
     ? data.notes.map((n) => {
         const mine = n.from_role === me;
@@ -495,6 +524,7 @@ async function sendTap(kind) {
     status.textContent = kind === "thinking"
       ? `Sent. ${NAMES[OTHER[me]]} will see you were thinking of them. 🤎`
       : `Sent. ${NAMES[OTHER[me]]} knows you’re here — no reply owed. 🤎`;
+    notifyPartner("tap");
   } catch (err) {
     status.textContent = "That tap didn’t go through. " + (err.message || "");
   }
@@ -516,6 +546,7 @@ async function submitPrayerRequest(body) {
     }
     $("prayer-body").value = "";
     $("prayer-status").textContent = `Left for ${NAMES[OTHER[me]]}. You don’t have to carry this alone. 🤎`;
+    notifyPartner("prayer");
   } catch (err) {
     $("prayer-status").textContent = "That prayer request didn’t save yet. " + (err.message || "");
   }
@@ -554,7 +585,7 @@ async function submitEncouragement(event) {
       await refresh();
     }
     $("encouragement-body").value = "";
-    say("Encouragement left where they’ll find it. 🤎");
+    say("Encouragement left where they’ll find it. 🤎"); notifyPartner("encouragement");
   } catch (err) { say("Couldn’t save that. " + (err.message || "")); }
 }
 
@@ -594,7 +625,7 @@ async function submitNote(event) {
       await refresh();
     }
     $("note-body").value = "";
-    say(`Sealed for ${NAMES[OTHER[me]]}. It stays hidden until they choose to open it. 💌`);
+    say(`Sealed for ${NAMES[OTHER[me]]}. It stays hidden until they choose to open it. 💌`); notifyPartner("sealed-note");
   } catch (err) { say("Couldn’t seal that note. " + (err.message || "")); }
 }
 
@@ -934,6 +965,11 @@ function wire() {
     else deleteRow(btn.dataset.action, btn.dataset.id);
   });
 
+  $("sealed-banner-open").addEventListener("click", (event) => openNote(event.currentTarget.dataset.id));
+  $("sealed-banner-later").addEventListener("click", (event) => {
+    sessionStorage.setItem("just-us-sealed-later", $("sealed-banner-open").dataset.id || "later");
+    $("sealed-banner").hidden = true;
+  });
   $("preview-toy").addEventListener("click", () => setPreviewRole("toy"));
   $("preview-kt").addEventListener("click", () => setPreviewRole("kt"));
 }
@@ -945,8 +981,55 @@ function setPreviewRole(role) {
   say(`Previewing as ${NAMES[role]}.`);
 }
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+
+async function enableAlerts() {
+  const msg = $("easy-access-message");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    msg.textContent = "Add Just Us to your Home Screen first, open it from that icon, then tap Turn on alerts.";
+    return;
+  }
+  if (!config.vapidPublicKey) {
+    msg.textContent = "Alerts are built and waiting on the final private key setup.";
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      msg.textContent = "Alerts are off. You can turn them on here anytime.";
+      return;
+    }
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(config.vapidPublicKey)
+    });
+    const json = subscription.toJSON();
+    const { error } = await supabase.from("push_subscriptions").upsert({
+      role: me,
+      endpoint: json.endpoint,
+      p256dh: json.keys.p256dh,
+      auth: json.keys.auth,
+      user_agent: navigator.userAgent,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "endpoint" });
+    if (error) throw error;
+    msg.textContent = "Alerts are on. You’ll get a gentle nudge, never the private words.";
+  } catch (err) {
+    msg.textContent = "Alerts didn’t turn on yet. Try again from the Home Screen icon.";
+  }
+}
+
 async function init() {
   wire();
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
 
   if (preview) {
     $("preview-banner").hidden = false;
@@ -959,13 +1042,40 @@ async function init() {
 
   try {
     const module = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
-    supabase = module.createClient(config.supabaseUrl, config.supabaseAnonKey);
+    supabase = module.createClient(config.supabaseUrl, config.supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        experimental: { passkey: true }
+      }
+    });
   } catch (err) {
     showSignedOut("We couldn’t reach the sign-in service. Check your connection and refresh.");
     return;
   }
 
   $("login-form").addEventListener("submit", submitLogin);
+  $("passkey-sign-in").addEventListener("click", async () => {
+    $("auth-message").textContent = "Use your fingerprint or phone unlock…";
+    try {
+      const { error } = await supabase.auth.signInWithPasskey();
+      if (error) throw error;
+    } catch (err) {
+      $("auth-message").textContent = "Fingerprint sign-in isn’t set up yet. Come in with your password once, then tap Set up fingerprint.";
+    }
+  });
+  $("register-passkey").addEventListener("click", async () => {
+    $("easy-access-message").textContent = "Setting up fingerprint / phone unlock…";
+    try {
+      const { error } = await supabase.auth.registerPasskey();
+      if (error) throw error;
+      $("easy-access-message").textContent = "Done. Next time, tap Use fingerprint / phone unlock.";
+    } catch (err) {
+      $("easy-access-message").textContent = "Fingerprint setup didn’t finish. Your password still works.";
+    }
+  });
+  $("enable-alerts").addEventListener("click", enableAlerts);
   $("magic-link").addEventListener("click", submitMagicLink);
   $("set-password").addEventListener("click", async () => {
     const password = $("new-password").value;

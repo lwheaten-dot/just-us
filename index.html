@@ -5,11 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#3d0a18">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Just Us">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
   <title>Just Us — Toy &amp; KT</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Italiana&family=Jost:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=smaller-signin-10">
+  <link rel="stylesheet" href="styles.css?v=easy-access-11">
 </head>
 <body>
   <div class="glow" aria-hidden="true"></div>
@@ -34,12 +41,22 @@
           <label for="password">Your password</label>
           <input id="password" type="password" autocomplete="current-password" placeholder="Your private password" required>
           <button class="btn btn-gold" type="submit">Come on in</button>
+          <button class="btn btn-ghost" id="passkey-sign-in" type="button">Use fingerprint / phone unlock</button>
           <button class="btn btn-ghost" id="magic-link" type="button">Email me a sign-in link instead</button>
         </form>
         <p id="auth-message" class="message" role="status" aria-live="polite"></p>
       </div>
       <div id="session-body" hidden>
         <p class="soft" id="session-line"></p>
+        <div class="easy-access" aria-labelledby="easy-access-heading">
+          <h3 id="easy-access-heading">Make coming back easy</h3>
+          <p class="soft small" id="install-help">On Android, tap Chrome’s three dots, then Install app or Add to Home screen. After that, tap the Just Us icon like an app and you should stay signed in.</p>
+          <div class="row">
+            <button class="btn btn-gold" id="enable-alerts" type="button">Turn on alerts</button>
+            <button class="btn btn-ghost" id="register-passkey" type="button">Set up fingerprint</button>
+          </div>
+          <p class="message" id="easy-access-message" role="status" aria-live="polite"></p>
+        </div>
         <label for="new-password">Set or change your password</label>
         <input id="new-password" type="password" autocomplete="new-password" placeholder="At least 6 characters">
         <div class="row">
@@ -59,6 +76,17 @@
     </section>
 
     <div id="app" hidden>
+      <!-- Sealed note alert -->
+      <section class="card sealed-banner" id="sealed-banner" aria-labelledby="sealed-banner-heading" hidden>
+        <p class="daily-word-kicker">For your eyes only</p>
+        <h2 id="sealed-banner-heading">A sealed note is waiting for you</h2>
+        <p class="soft" id="sealed-banner-copy">Open it whenever you’re ready. No rush, ever.</p>
+        <div class="row center">
+          <button class="btn btn-gold" id="sealed-banner-open" type="button">Open my note</button>
+          <button class="btn btn-ghost" id="sealed-banner-later" type="button">Later</button>
+        </div>
+      </section>
+
       <!-- Gentle taps -->
       <section class="card" id="taps" aria-labelledby="taps-heading">
         <h2 id="taps-heading">Say it without words</h2>
@@ -239,7 +267,7 @@
       <nav class="bottom-nav" aria-label="Just Us sections">
         <a href="#taps">Us</a>
         <a href="#scripture">Scripture</a>
-        <a href="#notes">Notes</a>
+        <a href="#notes" id="notes-nav">Notes <span class="nav-badge" id="notes-badge" hidden>1</span></a>
         <a href="#question">Question</a>
         <a href="#date-jar">Date Jar</a>
       </nav>
@@ -255,7 +283,7 @@
   <!-- config.js is created from config.example.js during setup.
        It holds only the Supabase URL + publishable/anon key.
        Never put a service_role key or database password here. -->
-  <script src="config.js?v=smaller-signin-10"></script>
-  <script src="app.js?v=smaller-signin-10"></script>
+  <script src="config.js?v=easy-access-11"></script>
+  <script src="app.js?v=easy-access-11"></script>
 </body>
 </html>
