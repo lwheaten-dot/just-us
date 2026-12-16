@@ -140,6 +140,7 @@ let data = {
   taps: [],
   moods: [],
   encouragements: [],
+  voiceNotes: [],
   notes: [],
   answers: [],
   savedIdeas: [],
@@ -208,6 +209,60 @@ function uid() {
   return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
 }
 
+/* ---- Repeat protection ----
+   Display-only: never deletes data. Collapses the same row id, and
+   exact copies from the same person saved within 2 minutes of each
+   other (the double-tap / slow-connection duplicate). The same words
+   sent again later on purpose still show. */
+const DEDUPE_WINDOW_MS = 2 * 60 * 1000;
+function dedupeRows(rows, keyOf) {
+  const seenIds = new Set();
+  const kept = [];
+  for (const row of rows || []) {
+    if (row && row.id != null) {
+      if (seenIds.has(row.id)) continue;
+      seenIds.add(row.id);
+    }
+    const key = keyOf(row);
+    const when = Date.parse(row && row.created_at) || 0;
+    const isRepeat = key && kept.some((k) => k.key === key && Math.abs(k.when - when) <= DEDUPE_WINDOW_MS);
+    if (isRepeat) continue;
+    kept.push({ key, when, row });
+  }
+  return kept.map((k) => k.row);
+}
+const normText = (v) => String(v == null ? "" : v).trim().replace(/\s+/g, " ").toLowerCase();
+function dedupeAll() {
+  data.taps = dedupeRows(data.taps, (r) => `${r.from_role}|tap|${r.kind}`);
+  data.encouragements = dedupeRows(data.encouragements, (r) => isTagged(r.body, "[voice") ? "" : `${r.from_role}|${normText(r.body)}`);
+  data.prayers = dedupeRows(data.prayers, (r) => `${r.from_role}|${normText(r.body)}`);
+  data.notes = dedupeRows(data.notes, (r) => r.body ? `${r.from_role}|${r.to_role}|${normText(r.body)}` : "");
+  data.memories = dedupeRows(data.memories, (r) => `${r.created_by}|${normText(r.title)}|${normText(r.story)}`);
+  data.songs = dedupeRows(data.songs, (r) => `${r.added_by}|${normText(r.title)}|${normText(r.artist)}|${normText(r.why)}`);
+  data.savedIdeas = dedupeRows(data.savedIdeas, (r) => `${r.saved_by}|${normText(r.idea)}`);
+  data.moods = dedupeRows(data.moods, (r) => `${r.from_role}|${normText(r.mood)}|${normText(r.note)}`);
+}
+
+/* In-flight guard: one save at a time per form/button, button shows
+   "Saving…" and cannot be tapped again until it finishes. */
+const inFlight = new Set();
+function guard(key, fn) {
+  return async (event) => {
+    if (inFlight.has(key)) return;
+    inFlight.add(key);
+    const form = event && event.target && event.target.tagName === "FORM" ? event.target : null;
+    const btn = form ? form.querySelector('button[type="submit"], button:not([type])')
+      : (event && event.currentTarget && event.currentTarget.tagName === "BUTTON" ? event.currentTarget : null);
+    const label = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "Saving…"; }
+    try { await fn(event); }
+    finally {
+      inFlight.delete(key);
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+    }
+  };
+}
+
 /* ---------------- Data loading ---------------- */
 
 async function loadAll() {
@@ -220,16 +275,19 @@ async function loadAll() {
       body: (n.opened_at || n.from_role === me) ? n.body : null,
       _sealedBody: n.body
     }));
+    data.voiceNotes = (stored.encouragements || []).filter((n) => isTagged(n.body, "[voice-note]") || isTagged(n.body, "[voice] ")).map((n) => ({ ...n, kind: isTagged(n.body, "[voice-note]") ? "data" : "legacy" }));
     renderAll();
     return;
   }
 
-  const [settings, taps, moods, encouragements, notes, answers, ideas, memories, songs] =
+  const [settings, taps, moods, encouragements, voiceData, voiceLegacy, notes, answers, ideas, memories, songs] =
     await Promise.all([
       supabase.from("settings").select("*").eq("id", 1).single(),
       supabase.from("taps").select("*").order("created_at", { ascending: false }).limit(60),
       supabase.from("mood_checkins").select("*").order("created_at", { ascending: false }).limit(20),
-      supabase.from("encouragement_notes").select("*").order("created_at", { ascending: false }).limit(30),
+      supabase.from("encouragement_notes").select("*").not("body", "like", "[voice%").not("body", "like", "[vc]%").order("created_at", { ascending: false }).limit(30),
+      supabase.from("encouragement_notes").select("id,from_role,created_at,body").like("body", "[voice-note]%").order("created_at", { ascending: false }).limit(20),
+      supabase.from("encouragement_notes").select("id,from_role,created_at,body").like("body", "[voice] %").order("created_at", { ascending: false }).limit(20),
       supabase.rpc("list_love_notes"),
       supabase.from("question_answers").select("*").eq("day", todayKey()),
       supabase.from("saved_date_ideas").select("*").order("created_at", { ascending: false }).limit(30),
@@ -237,7 +295,7 @@ async function loadAll() {
       supabase.from("songs").select("*").order("created_at", { ascending: false }).limit(50)
     ]);
 
-  const firstError = [settings, taps, moods, encouragements, notes, answers, ideas, memories, songs]
+  const firstError = [settings, taps, moods, encouragements, voiceData, voiceLegacy, notes, answers, ideas, memories, songs]
     .find((r) => r.error);
   if (firstError) throw firstError.error;
 
@@ -245,6 +303,9 @@ async function loadAll() {
   data.taps = taps.data || [];
   data.moods = moods.data || [];
   data.encouragements = encouragements.data || [];
+  data.voiceNotes = [...(voiceData.data || []).map((n) => ({ ...n, kind: "data" })),
+    ...(voiceLegacy.data || []).map((n) => ({ ...n, kind: "legacy" }))]
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   data.notes = notes.data || [];
   data.answers = answers.data || [];
   data.savedIdeas = ideas.data || [];
@@ -405,7 +466,8 @@ function renderNotes() {
         const status = n.opened_at ? `Opened ${formatWhen(n.opened_at)}` : "Sealed, waiting for them";
         return entryHtml(
           `${NAMES[n.from_role]} → ${NAMES[n.to_role]} · ${status}`,
-          `<p>${esc(n.body || "")}</p>`
+          `<p>${esc(n.body || "")}</p>`,
+          mine ? `<button class="btn btn-ghost" data-action="delete-note" data-id="${esc(n.id)}" type="button">Remove</button>` : ""
         );
       }).join("")
     : `<p class="soft">No sealed notes yet.</p>`;
@@ -523,7 +585,8 @@ function renderAnswered() {
   const rows = (data.prayers || []).filter((x) => isTagged(x.body, "[answered]"));
   $("answered-list").innerHTML = rows.length ? rows.map((x) => entryHtml(
     `${NAMES[x.from_role]} · ${formatWhen(x.created_at)}`,
-    `<p>🙏🏾 <strong>Answered.</strong> ${esc(x.body.replace("[answered] ", ""))}</p>`
+    `<p>🙏🏾 <strong>Answered.</strong> ${esc(x.body.replace("[answered] ", ""))}</p>`,
+    x.from_role === me ? `<button class="btn btn-ghost" data-action="delete-prayer" data-id="${esc(x.id)}" type="button">Remove</button>` : ""
   )).join("") : `<p class="soft">When a prayer is answered, mark it here together.</p>`;
 }
 function renderSongDay() {
@@ -531,17 +594,26 @@ function renderSongDay() {
   const latest = rows[0];
   $("song-day-latest").innerHTML = latest ? entryHtml(
     `${NAMES[latest.added_by]} dedicated · ${formatWhen(latest.created_at)}`,
-    `<p>🎵 <strong>${esc(latest.title)}</strong>${latest.artist ? ` — ${esc(latest.artist)}` : ""}</p>${latest.why.replace("[song-of-day] ", "") ? `<p>${esc(latest.why.replace("[song-of-day] ", ""))}</p>` : ""}`
+    `<p>🎵 <strong>${esc(latest.title)}</strong>${latest.artist ? ` — ${esc(latest.artist)}` : ""}</p>${latest.why.replace("[song-of-day] ", "") ? `<p>${esc(latest.why.replace("[song-of-day] ", ""))}</p>` : ""}`,
+    latest.added_by === me ? `<button class="btn btn-ghost" data-action="delete-song" data-id="${esc(latest.id)}" type="button">Remove</button>` : ""
   ) : `<div class="feature-item"><span>🎵</span><div><strong>No song yet today</strong><small>Leave one for your person</small></div></div>`;
 }
+function parseVoiceHeader(body) {
+  const parts = String(body || "").replace("[voice-note] ", "").split("|");
+  return { voiceId: parts[0] || "", mime: parts[1] || "audio/webm", total: Number(parts[2]) || 0 };
+}
 async function renderVoice() {
-  const rows = data.encouragements.filter((n) => isTagged(n.body, "[voice]"));
+  const rows = data.voiceNotes || [];
   const el = $("voice-list"); if (!el) return;
   if (!rows.length) { el.innerHTML = `<p class="soft">No voice notes yet. Hearing each other is one tap away.</p>`; return; }
   el.innerHTML = rows.map((n) => entryHtml(
     `${NAMES[n.from_role]} · ${formatWhen(n.created_at)}`,
-    `<p>🎙️ A voice note is waiting</p><audio controls preload="none" data-voice-path="${esc(n.body.replace("[voice] ", ""))}"></audio>`,
-    n.from_role === me ? `<button class="btn btn-ghost" data-action="delete-encouragement" data-id="${esc(n.id)}" type="button">Remove</button>` : ""
+    n.kind === "legacy"
+      ? `<p>🎙️ A voice note is waiting</p><audio controls preload="none" data-voice-path="${esc(String(n.body || "").replace("[voice] ", ""))}"></audio>`
+      : `<p>🎙️ A voice note is waiting</p><button class="btn btn-gold" data-action="play-voice" data-id="${esc(n.id)}" type="button">▶ Play voice note</button><audio controls preload="none" hidden data-voice-audio="${esc(n.id)}"></audio><p class="message" data-voice-msg="${esc(n.id)}" role="status"></p>`,
+    n.from_role === me ? (n.kind === "data"
+      ? `<button class="btn btn-ghost" data-action="delete-voice" data-id="${esc(n.id)}" data-voice-id="${esc(parseVoiceHeader(n.body).voiceId)}" type="button">Remove</button>`
+      : `<button class="btn btn-ghost" data-action="delete-encouragement" data-id="${esc(n.id)}" type="button">Remove</button>`) : ""
   )).join("");
   if (!preview && supabase) {
     for (const audio of el.querySelectorAll("audio[data-voice-path]")) {
@@ -550,9 +622,58 @@ async function renderVoice() {
     }
   }
 }
+async function playVoiceNote(id, btn) {
+  const audio = document.querySelector(`audio[data-voice-audio="${CSS.escape(id)}"]`);
+  const msg = document.querySelector(`[data-voice-msg="${CSS.escape(id)}"]`);
+  const header = (data.voiceNotes || []).find((n) => String(n.id) === String(id));
+  if (!audio || !header) return;
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = "Loading…"; }
+    const { voiceId, mime, total } = parseVoiceHeader(header.body);
+    let chunkRows = [];
+    if (preview) {
+      chunkRows = (data.encouragements || []).filter((n) => isTagged(n.body, `[vc] ${voiceId}|`));
+    } else {
+      const { data: rows, error } = await supabase.from("encouragement_notes")
+        .select("body").like("body", `[vc] ${voiceId}|%`).limit(1000);
+      if (error) throw error;
+      chunkRows = rows || [];
+    }
+    const chunks = chunkRows.map((n) => {
+      const rest = n.body.slice(`[vc] ${voiceId}|`.length);
+      const sep = rest.indexOf("|");
+      return { idx: Number(rest.slice(0, sep)), data: rest.slice(sep + 1) };
+    }).sort((a, b) => a.idx - b.idx);
+    if (!chunks.length || (total && chunks.length !== total)) throw new Error("incomplete");
+    audio.src = `data:${mime};base64,${chunks.map((c) => c.data).join("")}`;
+    audio.hidden = false;
+    if (btn) btn.hidden = true;
+    await audio.play().catch(() => {});
+  } catch (err) {
+    if (msg) msg.textContent = "That voice note didn't load. Tap Play to try again.";
+    if (btn) { btn.disabled = false; btn.textContent = "▶ Play voice note"; }
+  }
+}
+async function deleteVoiceNote(id, voiceId) {
+  if (!window.confirm("Remove this voice note? This cannot be undone.")) return;
+  try {
+    if (preview) {
+      data.encouragements = data.encouragements.filter((n) => String(n.id) !== String(id) && !isTagged(n.body, `[vc] ${voiceId}|`));
+      previewSave(); await loadAll();
+    } else {
+      const delChunks = await supabase.from("encouragement_notes").delete().like("body", `[vc] ${voiceId}|%`);
+      if (delChunks.error) throw delChunks.error;
+      const delHeader = await supabase.from("encouragement_notes").delete().eq("id", id);
+      if (delHeader.error) throw delHeader.error;
+      await refresh();
+    }
+    say("Removed.");
+  } catch (err) { say("Couldn't remove that. " + (err.message || "")); }
+}
 function renderNewFeatures() { renderHeavy(); renderGratitude(); renderAnswered(); renderSongDay(); renderVoice(); }
 
 function renderAll() {
+  dedupeAll();
   renderCountdown();
   renderTaps();
   renderDailyWord();
@@ -823,6 +944,7 @@ async function saveCountdown(label, date, time = "") {
 }
 
 async function deleteRow(action, id) {
+  if (!window.confirm("Remove this message? This cannot be undone.")) return;
   const tables = {
     "delete-encouragement": ["encouragement_notes", "encouragements"],
     "delete-prayer": ["prayer_requests", "prayers"],
@@ -830,10 +952,18 @@ async function deleteRow(action, id) {
     "delete-memory": ["memories", "memories"],
     "delete-song": ["songs", "songs"]
   };
+  if (action === "delete-note" && !preview) {
+    say("Sealed-note removal needs one private setup step first, so nothing was deleted.");
+    return;
+  }
+  if (action === "delete-note") {
+    data.notes = data.notes.filter((row) => row.id !== id);
+    previewSave(); renderAll(); say("Removed."); return;
+  }
   const [table, key] = tables[action];
   try {
     if (preview) {
-      data[key] = data[key].filter((row) => row.id !== id);
+      data[key] = data[key].filter((row) => row.id !== id); data.voiceNotes = (data.voiceNotes || []).filter((row) => row.id !== id);
       previewSave(); renderAll();
     } else {
       const { error } = await supabase.from(table).delete().eq("id", id);
@@ -918,18 +1048,19 @@ async function submitOpenWhen(event) {
   } catch (err) { $("open-when-status").textContent = "Couldn’t seal that envelope. " + (err.message || ""); }
 }
 
-/* Voice notes: record + preview locally; sending uploads to the
-   private Supabase Storage bucket "voice-notes" (see
-   covered-voice-notes-setup.sql) and leaves a [voice] marker row. */
+/* Voice notes: record low-bitrate, save in small [vc] chunks + a [voice-note] header in the
+   existing private encouragement_notes table (same RLS, 1000-char
+   body cap respected). No storage bucket / extra setup. Audio
+   chunks are fetched only when Play is tapped. */
 let voiceRecorder = null, voiceChunks = [], voiceBlob = null, voiceTimer = null;
 async function toggleVoiceRecord() {
   const btn = $("voice-record"), status = $("voice-status");
   if (voiceRecorder && voiceRecorder.state === "recording") { voiceRecorder.stop(); return; }
   if (!navigator.mediaDevices || !window.MediaRecorder) { status.textContent = "Recording isn’t available in this browser. Try opening Covered in Chrome or Safari."; return; }
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
     voiceChunks = []; voiceBlob = null;
-    voiceRecorder = new MediaRecorder(stream);
+    try { voiceRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 16000 }); } catch (e) { voiceRecorder = new MediaRecorder(stream); }
     voiceRecorder.ondataavailable = (e) => { if (e.data.size) voiceChunks.push(e.data); };
     voiceRecorder.onstop = () => {
       stream.getTracks().forEach((t) => t.stop());
@@ -947,24 +1078,56 @@ async function toggleVoiceRecord() {
     voiceTimer = setTimeout(() => { if (voiceRecorder.state === "recording") voiceRecorder.stop(); }, 60000);
   } catch (err) { status.textContent = "Microphone permission is needed to record. " + (err.message || ""); }
 }
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error || new Error("Could not read the recording."));
+    reader.readAsDataURL(blob);
+  });
+}
 async function sendVoiceNote() {
   const status = $("voice-status");
   if (!voiceBlob) return;
-  if (preview) { status.textContent = "Preview mode: recording works, but sending needs the private backend."; return; }
+  const voiceId = uid();
   try {
     status.textContent = "Sending your voice…";
-    const ext = (voiceBlob.type.includes("mp4") || voiceBlob.type.includes("m4a")) ? "m4a" : "webm";
-    const path = `${me}/${Date.now()}-${uid()}.${ext}`;
-    const up = await supabase.storage.from("voice-notes").upload(path, voiceBlob, { contentType: voiceBlob.type });
-    if (up.error) throw up.error;
-    const { error } = await supabase.from("encouragement_notes").insert({ from_role: me, body: `[voice] ${path}` });
-    if (error) throw error;
+    const dataUrl = await blobToDataUrl(voiceBlob);
+    const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    if (base64.length > 600000) {
+      status.textContent = "That recording is a little too long to send. Record a shorter one, under a minute, and tap Send again.";
+      return;
+    }
+    const mime = (voiceBlob.type || "audio/webm").split(";")[0];
+    const CHUNK = 900; // body column caps at 1000 chars; prefix + chunk stays under it
+    const rows = [];
+    for (let i = 0, idx = 0; i < base64.length; i += CHUNK, idx++) {
+      rows.push({ from_role: me, body: `[vc] ${voiceId}|${idx}|${base64.slice(i, i + CHUNK)}` });
+    }
+    const header = { from_role: me, body: `[voice-note] ${voiceId}|${mime}|${rows.length}` };
+    if (preview) {
+      const now = new Date().toISOString();
+      data.encouragements.unshift({ id: uid(), ...header, created_at: now },
+        ...rows.map((r) => ({ id: uid(), ...r, created_at: now })));
+      previewSave(); await loadAll();
+    } else {
+      // Chunks first, header last: a note only becomes visible once complete.
+      for (let i = 0; i < rows.length; i += 50) {
+        const { error } = await supabase.from("encouragement_notes").insert(rows.slice(i, i + 50));
+        if (error) throw error;
+      }
+      const { error } = await supabase.from("encouragement_notes").insert(header);
+      if (error) throw error;
+      await refresh();
+    }
     voiceBlob = null; $("voice-send").hidden = true; $("voice-preview").hidden = true;
-    await refresh();
-    status.textContent = "Voice note sent. They’ll hear you when they’re ready. 🎙️";
+    status.textContent = "Voice note sent. They'll hear you when they're ready. 🎙️";
     notifyPartner("voice-note");
   } catch (err) {
-    status.textContent = "Voice sending needs one private storage setup step still (the voice-notes bucket). Your recording is still here to preview. " + (err.message || "");
+    if (!preview && supabase) {
+      try { await supabase.from("encouragement_notes").delete().like("body", `[vc] ${voiceId}|%`); } catch (e) {}
+    }
+    status.textContent = "Not sent yet — your recording is still here. Tap Send voice note to try again. " + (err.message || "");
   }
 }
 
@@ -1119,34 +1282,34 @@ function buildChips() {
 
 function wire() {
   buildChips();
-  $("tap-thinking").addEventListener("click", () => sendTap("thinking"));
-  $("tap-support").addEventListener("click", () => sendTap("support"));
-  $("pray-for-me").addEventListener("click", () => submitPrayerRequest("Please pray for me today."));
-  $("prayer-form").addEventListener("submit", (event) => {
+  $("tap-thinking").addEventListener("click", guard("tap-thinking", () => sendTap("thinking")));
+  $("tap-support").addEventListener("click", guard("tap-support", () => sendTap("support")));
+  $("pray-for-me").addEventListener("click", guard("pray-for-me", () => submitPrayerRequest("Please pray for me today.")));
+  $("prayer-form").addEventListener("submit", guard("prayer", (event) => {
     event.preventDefault();
-    submitPrayerRequest($("prayer-body").value);
-  });
-  $("encouragement-form").addEventListener("submit", submitEncouragement);
-  $("mood-form").addEventListener("submit", submitMood);
-  $("note-form").addEventListener("submit", submitNote);
-  $("question-form").addEventListener("submit", submitAnswer);
+    return submitPrayerRequest($("prayer-body").value);
+   }));
+  $("encouragement-form").addEventListener("submit", guard("encouragement", submitEncouragement));
+  $("mood-form").addEventListener("submit", guard("mood", submitMood));
+  $("note-form").addEventListener("submit", guard("note", submitNote));
+  $("question-form").addEventListener("submit", guard("question", submitAnswer));
   $("date-draw").addEventListener("click", drawIdea);
-  $("date-save").addEventListener("click", saveIdea);
-  $("memory-form").addEventListener("submit", submitMemory);
-  $("song-form").addEventListener("submit", submitSong);
+  $("date-save").addEventListener("click", guard("date-save", saveIdea));
+  $("memory-form").addEventListener("submit", guard("memory", submitMemory));
+  $("song-form").addEventListener("submit", guard("song", submitSong));
   $("countdown-form").addEventListener("submit", (event) => {
     event.preventDefault();
     saveCountdown($("countdown-label").value.trim(), $("countdown-date").value || null, $("countdown-time").value || "");
   });
   $("countdown-clear").addEventListener("click", () => saveCountdown("", null));
   $("heavy-slider").addEventListener("input", (e) => { $("heavy-value").textContent = e.target.value; });
-  $("heavy-share").addEventListener("click", shareHeavy);
-  $("gratitude-form").addEventListener("submit", submitGratitude);
-  $("answered-form").addEventListener("submit", submitAnswered);
-  $("song-day-form").addEventListener("submit", submitSongDay);
-  $("open-when-form").addEventListener("submit", submitOpenWhen);
+  $("heavy-share").addEventListener("click", guard("heavy", shareHeavy));
+  $("gratitude-form").addEventListener("submit", guard("gratitude", submitGratitude));
+  $("answered-form").addEventListener("submit", guard("answered", submitAnswered));
+  $("song-day-form").addEventListener("submit", guard("song-day", submitSongDay));
+  $("open-when-form").addEventListener("submit", guard("open-when", submitOpenWhen));
   $("voice-record").addEventListener("click", toggleVoiceRecord);
-  $("voice-send").addEventListener("click", sendVoiceNote);
+  $("voice-send").addEventListener("click", guard("voice-send", sendVoiceNote));
   $("envelope-grid").addEventListener("click", (event) => {
     const btn = event.target.closest("[data-occasion]"); if (!btn) return;
     $("open-when-occasion").value = btn.dataset.occasion;
@@ -1159,7 +1322,9 @@ function wire() {
   document.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-action]");
     if (!btn) return;
-    if (btn.dataset.action === "open-note") openNote(btn.dataset.id);
+    if (btn.dataset.action === "play-voice") playVoiceNote(btn.dataset.id, btn);
+    else if (btn.dataset.action === "delete-voice") deleteVoiceNote(btn.dataset.id, btn.dataset.voiceId);
+    else if (btn.dataset.action === "open-note") openNote(btn.dataset.id);
     else if (btn.dataset.action === "prayed") markPrayed(btn.dataset.id);
     else deleteRow(btn.dataset.action, btn.dataset.id);
   });
