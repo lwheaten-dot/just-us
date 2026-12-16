@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Italiana&family=Jost:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=covered-1">
+  <link rel="stylesheet" href="styles.css?v=covered-2">
 </head>
 <body>
   <div class="glow" aria-hidden="true"></div>
@@ -87,6 +87,15 @@
         </div>
       </section>
 
+      <section class="card quick-actions" aria-labelledby="quick-heading">
+        <h2 id="quick-heading">What do you need right now?</h2>
+        <div class="quick-grid">
+          <a class="quick-action" href="#notes"><span>💌 Sealed notes</span><small>Open or leave a note</small><span class="quick-badge" id="quick-notes-badge" hidden>New</span></a>
+          <a class="quick-action" href="#question"><span>💬 Question of the day</span><small>Answer when you're ready</small></a>
+          <a class="quick-action" href="#prayer"><span>🙏🏾 Pray for me</span><small>Ask to be covered</small></a>
+          <a class="quick-action" href="#taps"><span>🤎 Thinking of you</span><small>One gentle tap</small></a>
+        </div>
+      </section>
       <!-- Gentle taps -->
       <section class="card" id="taps" aria-labelledby="taps-heading">
         <h2 id="taps-heading">Say it without words</h2>
@@ -188,7 +197,7 @@
       <section class="card" id="question" aria-labelledby="question-heading">
         <h2 id="question-heading">Question of the day</h2>
         <p class="soft">Only if you feel like it. Skipping is always allowed — this is not homework.</p>
-        <details id="question-details">
+        <details id="question-details" open>
           <summary>Open today’s question</summary>
           <p id="question-text" class="question"></p>
           <div id="question-answers" class="stack"></div>
@@ -283,7 +292,7 @@
   <!-- config.js is created from config.example.js during setup.
        It holds only the Supabase URL + publishable/anon key.
        Never put a service_role key or database password here. -->
-  <script src="config.js?v=covered-1"></script>
-  <script src="app.js?v=covered-1"></script>
+  <script src="config.js?v=covered-2"></script>
+  <script src="app.js?v=covered-2"></script>
 </body>
 </html>

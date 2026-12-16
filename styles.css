@@ -618,3 +618,9 @@ footer { padding-bottom: 82px; }
 .easy-access h3 { margin: 0 0 8px; font-family: "Playfair Display", serif; font-weight: 600; letter-spacing: .04em; }
 .bottom-nav a { position: relative; }
 .nav-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 3px; border-radius: 999px; background: #e8c58c; color: #2b0712; font-size: .68rem; font-weight: 700; vertical-align: 2px; }
+
+.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.quick-action{position:relative;display:block;padding:18px 14px;border:1px solid rgba(212,175,55,.55);border-radius:18px;background:rgba(255,248,235,.08);color:#f7ead2;text-decoration:none;font-size:1.05rem}
+.quick-action small{display:block;margin-top:6px;opacity:.8}
+.quick-action:active{transform:scale(.97);box-shadow:0 0 0 2px rgba(212,175,55,.8)}
+.quick-badge{position:absolute;top:10px;right:10px;background:#d4af37;color:#3d0a18;border-radius:999px;padding:2px 9px;font-size:.75rem;font-weight:600}

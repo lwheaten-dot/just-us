@@ -367,10 +367,12 @@ function renderSealedBanner() {
   const waiting = data.notes.filter((n) => !n.opened_at && n.from_role !== me);
   const banner = $("sealed-banner");
   const badge = $("notes-badge");
+  const quickBadge = $("quick-notes-badge");
   if (!banner || !badge) return;
   if (!waiting.length) {
     banner.hidden = true;
     badge.hidden = true;
+    if (quickBadge) quickBadge.hidden = true;
     return;
   }
   const first = waiting[0];
@@ -382,6 +384,7 @@ function renderSealedBanner() {
   banner.hidden = sessionStorage.getItem("just-us-sealed-later") === first.id;
   badge.textContent = String(waiting.length);
   badge.hidden = false;
+  if (quickBadge) quickBadge.hidden = false;
 }
 
 function renderNotes() {
