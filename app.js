@@ -339,9 +339,11 @@ function entryHtml(meta, bodyHtml, extraHtml = "") {
   return `<article class="entry"><p class="meta">${esc(meta)}</p>${bodyHtml}${extraHtml}</article>`;
 }
 
+const isTagged = (body, tag) => String(body || "").startsWith(tag);
 function renderEncouragements() {
-  $("encouragement-list").innerHTML = data.encouragements.length
-    ? data.encouragements.map((n) => entryHtml(
+  const rows = data.encouragements.filter((n) => !isTagged(n.body, "[gratitude]") && !isTagged(n.body, "[voice]"));
+  $("encouragement-list").innerHTML = rows.length
+    ? rows.map((n) => entryHtml(
         `${NAMES[n.from_role]} · ${formatWhen(n.created_at)}`,
         `<p>${esc(n.body)}</p>`,
         n.from_role === me ? `<button class="btn btn-ghost" data-action="delete-encouragement" data-id="${esc(n.id)}" type="button">Remove</button>` : ""
@@ -351,7 +353,7 @@ function renderEncouragements() {
 
 function renderMoods() {
   const latest = {};
-  for (const mood of data.moods) {
+  for (const mood of data.moods.filter((m) => !String(m.mood).startsWith("Heavy "))) {
     if (!latest[mood.from_role]) latest[mood.from_role] = mood;
   }
   const roles = ["toy", "kt"].filter((r) => latest[r]);
@@ -453,8 +455,9 @@ function renderMemories() {
 }
 
 function renderSongs() {
-  $("songs-list").innerHTML = data.songs.length
-    ? data.songs.map((s) => {
+  const rows = data.songs.filter((x) => !isTagged(x.why, "[song-of-day]"));
+  $("songs-list").innerHTML = rows.length
+    ? rows.map((s) => {
         const safeUrl = /^https?:\/\//i.test(s.url || "") ? s.url : "";
         return entryHtml(
           `Added by ${NAMES[s.added_by]}`,
@@ -475,8 +478,9 @@ function renderPrayers() {
     list.innerHTML = `<p class="soft">Prayer requests are almost ready — one small setup step is left.</p>`;
     return;
   }
-  list.innerHTML = (data.prayers || []).length
-    ? data.prayers.map((p) => {
+  const prayerRows = (data.prayers || []).filter((x) => !isTagged(x.body, "[answered]"));
+  list.innerHTML = prayerRows.length
+    ? prayerRows.map((p) => {
         const prayed = p.prayed_at
           ? `<p class="soft small">${esc(NAMES[p.prayed_by] || "Your person")} prayed for this · ${esc(formatWhen(p.prayed_at))}</p>`
           : "";
@@ -495,6 +499,59 @@ function renderPrayers() {
     : `<p class="soft">No prayer requests yet. This is a safe place to ask.</p>`;
 }
 
+
+function renderHeavy() {
+  const el = $("heavy-latest"); if (!el) return;
+  const latest = {};
+  for (const m of data.moods) if (String(m.mood).startsWith("Heavy ") && !latest[m.from_role]) latest[m.from_role] = m;
+  const roles = ["toy", "kt"].filter((r) => latest[r]);
+  el.innerHTML = roles.length ? roles.map((r) => entryHtml(
+    `${NAMES[r]} · ${formatWhen(latest[r].created_at)}`,
+    `<p>🌙 Today feels <strong>${esc(latest[r].mood.replace("Heavy ", ""))}</strong> heavy.</p>`)).join("")
+    : `<p class="soft">Nobody has shared yet. No pressure to.</p>`;
+}
+function renderGratitude() {
+  const rows = data.encouragements.filter((n) => isTagged(n.body, "[gratitude]"));
+  $("gratitude-count").textContent = rows.length ? `${rows.length} little good thing${rows.length === 1 ? "" : "s"} in the jar` : "Every note stays between the two of you";
+  $("gratitude-list").innerHTML = rows.length ? rows.map((n) => entryHtml(
+    `${NAMES[n.from_role]} · ${formatWhen(n.created_at)}`,
+    `<p>✨ ${esc(n.body.replace("[gratitude] ", ""))}</p>`,
+    n.from_role === me ? `<button class="btn btn-ghost" data-action="delete-encouragement" data-id="${esc(n.id)}" type="button">Remove</button>` : ""
+  )).join("") : `<p class="soft">The jar is empty for now. One small good thing starts it.</p>`;
+}
+function renderAnswered() {
+  const rows = (data.prayers || []).filter((x) => isTagged(x.body, "[answered]"));
+  $("answered-list").innerHTML = rows.length ? rows.map((x) => entryHtml(
+    `${NAMES[x.from_role]} · ${formatWhen(x.created_at)}`,
+    `<p>🙏🏾 <strong>Answered.</strong> ${esc(x.body.replace("[answered] ", ""))}</p>`
+  )).join("") : `<p class="soft">When a prayer is answered, mark it here together.</p>`;
+}
+function renderSongDay() {
+  const rows = data.songs.filter((x) => isTagged(x.why, "[song-of-day]"));
+  const latest = rows[0];
+  $("song-day-latest").innerHTML = latest ? entryHtml(
+    `${NAMES[latest.added_by]} dedicated · ${formatWhen(latest.created_at)}`,
+    `<p>🎵 <strong>${esc(latest.title)}</strong>${latest.artist ? ` — ${esc(latest.artist)}` : ""}</p>${latest.why.replace("[song-of-day] ", "") ? `<p>${esc(latest.why.replace("[song-of-day] ", ""))}</p>` : ""}`
+  ) : `<div class="feature-item"><span>🎵</span><div><strong>No song yet today</strong><small>Leave one for your person</small></div></div>`;
+}
+async function renderVoice() {
+  const rows = data.encouragements.filter((n) => isTagged(n.body, "[voice]"));
+  const el = $("voice-list"); if (!el) return;
+  if (!rows.length) { el.innerHTML = `<p class="soft">No voice notes yet. Hearing each other is one tap away.</p>`; return; }
+  el.innerHTML = rows.map((n) => entryHtml(
+    `${NAMES[n.from_role]} · ${formatWhen(n.created_at)}`,
+    `<p>🎙️ A voice note is waiting</p><audio controls preload="none" data-voice-path="${esc(n.body.replace("[voice] ", ""))}"></audio>`,
+    n.from_role === me ? `<button class="btn btn-ghost" data-action="delete-encouragement" data-id="${esc(n.id)}" type="button">Remove</button>` : ""
+  )).join("");
+  if (!preview && supabase) {
+    for (const audio of el.querySelectorAll("audio[data-voice-path]")) {
+      const { data: signed } = await supabase.storage.from("voice-notes").createSignedUrl(audio.dataset.voicePath, 3600);
+      if (signed && signed.signedUrl) audio.src = signed.signedUrl;
+    }
+  }
+}
+function renderNewFeatures() { renderHeavy(); renderGratitude(); renderAnswered(); renderSongDay(); renderVoice(); }
+
 function renderAll() {
   renderCountdown();
   renderTaps();
@@ -507,6 +564,7 @@ function renderAll() {
   renderIdeas();
   renderMemories();
   renderSongs();
+  renderNewFeatures();
   $("preview-toy").setAttribute("aria-pressed", String(me === "toy"));
   $("preview-kt").setAttribute("aria-pressed", String(me === "kt"));
 }
@@ -786,6 +844,130 @@ async function deleteRow(action, id) {
   } catch (err) { say("Couldn’t remove that. " + (err.message || "")); }
 }
 
+
+async function insertTagged(kind, payload, previewApply, doneMessage, statusId) {
+  try {
+    if (preview) { previewApply(); previewSave(); renderAll(); }
+    else {
+      const { error } = await supabase.from(payload.table).insert(payload.row);
+      if (error) throw error;
+      await refresh();
+    }
+    if (statusId) $(statusId).textContent = doneMessage; else say(doneMessage);
+    notifyPartner(kind);
+    return true;
+  } catch (err) {
+    const msg = "That didn’t save yet. " + (err.message || "");
+    if (statusId) $(statusId).textContent = msg; else say(msg);
+    return false;
+  }
+}
+async function shareHeavy() {
+  const value = $("heavy-slider").value;
+  await insertTagged("heavy",
+    { table: "mood_checkins", row: { from_role: me, mood: `Heavy ${value}/10`, note: "" } },
+    () => data.moods.unshift({ id: uid(), from_role: me, mood: `Heavy ${value}/10`, note: "", created_at: new Date().toISOString() }),
+    "Shared quietly. No reply owed. 🌙", "heavy-status");
+}
+async function submitGratitude(event) {
+  event.preventDefault();
+  const body = $("gratitude-body").value.trim(); if (!body) return;
+  const ok = await insertTagged("gratitude",
+    { table: "encouragement_notes", row: { from_role: me, body: `[gratitude] ${body}` } },
+    () => data.encouragements.unshift({ id: uid(), from_role: me, body: `[gratitude] ${body}`, created_at: new Date().toISOString() }),
+    "Added to the jar. ✨");
+  if (ok) $("gratitude-body").value = "";
+}
+async function submitAnswered(event) {
+  event.preventDefault();
+  const body = $("answered-body").value.trim() || "Thank You, Lord.";
+  const ok = await insertTagged("prayer-answered",
+    { table: "prayer_requests", row: { from_role: me, body: `[answered] ${body}` } },
+    () => { data.prayers = data.prayers || []; data.prayers.unshift({ id: uid(), from_role: me, body: `[answered] ${body}`, created_at: new Date().toISOString() }); },
+    "Marked answered. Thank You, Lord. 🙏🏾");
+  if (ok) $("answered-body").value = "";
+}
+async function submitSongDay(event) {
+  event.preventDefault();
+  const raw = $("dedication-song").value.trim(); if (!raw) { say("What song are you dedicating?"); return; }
+  const [title, ...rest] = raw.split("—").map((x) => x.trim());
+  const why = `[song-of-day] ${$("dedication-why").value.trim()}`.trim();
+  const row = { title: title.slice(0, 160), artist: rest.join(" — ").slice(0, 160), why: why.slice(0, 500), url: "", added_by: me };
+  const ok = await insertTagged("song-of-day", { table: "songs", row },
+    () => data.songs.unshift({ id: uid(), ...row, created_at: new Date().toISOString() }),
+    "Song dedicated for today. 🎵");
+  if (ok) event.target.reset();
+}
+async function submitOpenWhen(event) {
+  event.preventDefault();
+  const occasion = $("open-when-occasion").value;
+  const words = $("open-when-body").value.trim(); if (!words) return;
+  const body = `Open when ${occasion}\n\n${words}`;
+  try {
+    if (preview) {
+      data.notes.unshift({ id: uid(), from_role: me, to_role: OTHER[me], body, opened_at: null, created_at: new Date().toISOString() });
+      previewSave(); await loadAll();
+    } else {
+      const { error } = await supabase.rpc("create_love_note", { p_body: body });
+      if (error) throw error;
+      await refresh();
+    }
+    $("open-when-body").value = "";
+    $("open-when-status").textContent = "Sealed for exactly that moment. ✉️";
+    notifyPartner("sealed-note");
+  } catch (err) { $("open-when-status").textContent = "Couldn’t seal that envelope. " + (err.message || ""); }
+}
+
+/* Voice notes: record + preview locally; sending uploads to the
+   private Supabase Storage bucket "voice-notes" (see
+   covered-voice-notes-setup.sql) and leaves a [voice] marker row. */
+let voiceRecorder = null, voiceChunks = [], voiceBlob = null, voiceTimer = null;
+async function toggleVoiceRecord() {
+  const btn = $("voice-record"), status = $("voice-status");
+  if (voiceRecorder && voiceRecorder.state === "recording") { voiceRecorder.stop(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { status.textContent = "Recording isn’t available in this browser. Try opening Covered in Chrome or Safari."; return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    voiceChunks = []; voiceBlob = null;
+    voiceRecorder = new MediaRecorder(stream);
+    voiceRecorder.ondataavailable = (e) => { if (e.data.size) voiceChunks.push(e.data); };
+    voiceRecorder.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      clearTimeout(voiceTimer);
+      voiceBlob = new Blob(voiceChunks, { type: voiceRecorder.mimeType || "audio/webm" });
+      const previewEl = $("voice-preview");
+      previewEl.src = URL.createObjectURL(voiceBlob); previewEl.hidden = false;
+      $("voice-send").hidden = false;
+      btn.textContent = "● Record again";
+      status.textContent = "Listen back first. Send when it sounds like you. 🤎";
+    };
+    voiceRecorder.start();
+    btn.textContent = "■ Stop recording";
+    status.textContent = "Recording… tap stop when you’re done (60 seconds max).";
+    voiceTimer = setTimeout(() => { if (voiceRecorder.state === "recording") voiceRecorder.stop(); }, 60000);
+  } catch (err) { status.textContent = "Microphone permission is needed to record. " + (err.message || ""); }
+}
+async function sendVoiceNote() {
+  const status = $("voice-status");
+  if (!voiceBlob) return;
+  if (preview) { status.textContent = "Preview mode: recording works, but sending needs the private backend."; return; }
+  try {
+    status.textContent = "Sending your voice…";
+    const ext = (voiceBlob.type.includes("mp4") || voiceBlob.type.includes("m4a")) ? "m4a" : "webm";
+    const path = `${me}/${Date.now()}-${uid()}.${ext}`;
+    const up = await supabase.storage.from("voice-notes").upload(path, voiceBlob, { contentType: voiceBlob.type });
+    if (up.error) throw up.error;
+    const { error } = await supabase.from("encouragement_notes").insert({ from_role: me, body: `[voice] ${path}` });
+    if (error) throw error;
+    voiceBlob = null; $("voice-send").hidden = true; $("voice-preview").hidden = true;
+    await refresh();
+    status.textContent = "Voice note sent. They’ll hear you when they’re ready. 🎙️";
+    notifyPartner("voice-note");
+  } catch (err) {
+    status.textContent = "Voice sending needs one private storage setup step still (the voice-notes bucket). Your recording is still here to preview. " + (err.message || "");
+  }
+}
+
 /* ---------------- Breathing ---------------- */
 
 let breathTimers = [];
@@ -957,6 +1139,20 @@ function wire() {
     saveCountdown($("countdown-label").value.trim(), $("countdown-date").value || null, $("countdown-time").value || "");
   });
   $("countdown-clear").addEventListener("click", () => saveCountdown("", null));
+  $("heavy-slider").addEventListener("input", (e) => { $("heavy-value").textContent = e.target.value; });
+  $("heavy-share").addEventListener("click", shareHeavy);
+  $("gratitude-form").addEventListener("submit", submitGratitude);
+  $("answered-form").addEventListener("submit", submitAnswered);
+  $("song-day-form").addEventListener("submit", submitSongDay);
+  $("open-when-form").addEventListener("submit", submitOpenWhen);
+  $("voice-record").addEventListener("click", toggleVoiceRecord);
+  $("voice-send").addEventListener("click", sendVoiceNote);
+  $("envelope-grid").addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-occasion]"); if (!btn) return;
+    $("open-when-occasion").value = btn.dataset.occasion;
+    document.getElementById("notes").scrollIntoView({ behavior: "smooth" });
+    say("Sealed notes are here — open one whenever you’re ready, or seal an envelope for that moment above.");
+  });
   $("breath-start").addEventListener("click", startBreathing);
   $("breath-stop").addEventListener("click", () => stopBreathing(false));
 

@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Italiana&family=Jost:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=covered-2">
+  <link rel="stylesheet" href="styles.css?v=covered-3">
 </head>
 <body>
   <div class="glow" aria-hidden="true"></div>
@@ -94,8 +94,103 @@
           <a class="quick-action" href="#question"><span>💬 Question of the day</span><small>Answer when you're ready</small></a>
           <a class="quick-action" href="#prayer"><span>🙏🏾 Pray for me</span><small>Ask to be covered</small></a>
           <a class="quick-action" href="#taps"><span>🤎 Thinking of you</span><small>One gentle tap</small></a>
+          <a class="quick-action" href="#voice"><span>🎙️ Voice notes</span><small>Hear each other</small></a>
+          <a class="quick-action" href="#open-when"><span>✉️ Open when…</span><small>For the moment you need it</small></a>
+          <a class="quick-action" href="#heavy"><span>🌙 How heavy is today?</span><small>Say it without words</small></a>
+          <a class="quick-action" href="#gratitude"><span>✨ Gratitude jar</span><small>One good thing</small></a>
         </div>
       </section>
+
+      <section class="card" id="heavy" aria-labelledby="heavy-heading">
+        <p class="daily-word-kicker">No words needed</p>
+        <h2 id="heavy-heading">How heavy is today?</h2>
+        <p class="soft">Slide to where today feels. Sharing is optional, and no reply is owed.</p>
+        <div id="heavy-latest" class="stack"></div>
+        <div class="heavy-labels"><span>Light</span><strong id="heavy-value">5</strong><span>Heavy</span></div>
+        <input id="heavy-slider" type="range" min="1" max="10" value="5" aria-label="How heavy is today, 1 light to 10 heavy">
+        <button class="btn btn-gold" id="heavy-share" type="button">Share quietly</button>
+        <p class="message" id="heavy-status" role="status" aria-live="polite"></p>
+        <p class="soft small">Alert stays discreet: “Covered — Something is waiting for you.”</p>
+      </section>
+
+      <section class="card" id="voice" aria-labelledby="voice-heading">
+        <p class="daily-word-kicker">Hear my voice</p>
+        <h2 id="voice-heading">Voice notes</h2>
+        <p class="soft">A short voice note for whenever. Listen when you can — no reply owed.</p>
+        <div id="voice-list" class="stack"></div>
+        <div class="row">
+          <button class="btn btn-gold" id="voice-record" type="button">● Record a voice note</button>
+          <button class="btn btn-ghost" id="voice-send" type="button" hidden>Send voice note</button>
+        </div>
+        <audio id="voice-preview" controls hidden></audio>
+        <p class="message" id="voice-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card" id="open-when" aria-labelledby="open-heading">
+        <p class="daily-word-kicker">Sealed for the moment</p>
+        <h2 id="open-heading">Open when…</h2>
+        <p class="soft">Little envelopes waiting for exactly when they’re needed. Tap a moment to find sealed notes, or seal one below.</p>
+        <div class="envelope-grid" id="envelope-grid">
+          <button type="button" data-occasion="you’re stressed">✉️<span>you’re stressed</span></button>
+          <button type="button" data-occasion="you can’t sleep">✉️<span>you can’t sleep</span></button>
+          <button type="button" data-occasion="you miss me">✉️<span>you miss me</span></button>
+          <button type="button" data-occasion="today was hard">✉️<span>today was hard</span></button>
+          <button type="button" data-occasion="you need prayer">✉️<span>you need prayer</span></button>
+          <button type="button" data-occasion="we have good news">✉️<span>we have good news</span></button>
+        </div>
+        <form id="open-when-form" class="stack-form">
+          <label for="open-when-occasion">Seal an envelope for when…</label>
+          <select id="open-when-occasion">
+            <option>you’re stressed</option><option>you can’t sleep</option><option>you miss me</option>
+            <option>today was hard</option><option>you need prayer</option><option>we have good news</option>
+          </select>
+          <label for="open-when-body">Your words, sealed until they open it</label>
+          <textarea id="open-when-body" rows="4" maxlength="1900" placeholder="For exactly that moment…"></textarea>
+          <button class="btn btn-gold" type="submit">Seal an envelope</button>
+        </form>
+        <p class="message" id="open-when-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card" id="prayer-answered" aria-labelledby="answered-heading">
+        <p class="daily-word-kicker">Close the loop</p>
+        <h2 id="answered-heading">Prayer answered</h2>
+        <p class="soft">When God moves, mark it together. A quiet thank-you, no long explanation needed.</p>
+        <div id="answered-list" class="stack"></div>
+        <form id="answered-form" class="stack-form">
+          <label for="answered-body">What was answered? <span class="soft">(optional)</span></label>
+          <input id="answered-body" type="text" maxlength="900" placeholder="Thank You, Lord, for…">
+          <button class="btn btn-gold" type="submit">Mark a prayer answered</button>
+        </form>
+      </section>
+
+      <section class="card" id="gratitude" aria-labelledby="gratitude-heading">
+        <p class="daily-word-kicker">One good thing</p>
+        <h2 id="gratitude-heading">Gratitude jar</h2>
+        <p class="soft">One line is enough. Watch the little good things add up.</p>
+        <div class="jar">✨<strong>Jar</strong><small id="gratitude-count">Every note stays between the two of you</small></div>
+        <div id="gratitude-list" class="stack"></div>
+        <form id="gratitude-form" class="stack-form">
+          <label for="gratitude-body">Today I’m grateful for…</label>
+          <input id="gratitude-body" type="text" maxlength="240" placeholder="One small good thing">
+          <button class="btn btn-gold" type="submit">Add to the jar</button>
+        </form>
+      </section>
+
+      <section class="card" id="song-day" aria-labelledby="song-day-heading">
+        <p class="daily-word-kicker">For today</p>
+        <h2 id="song-day-heading">Song of the day</h2>
+        <p class="soft">Dedicate one song, with one line about why. Listen whenever — no reply owed.</p>
+        <div id="song-day-latest" class="stack"></div>
+        <form id="song-day-form" class="stack-form">
+          <label for="dedication-song">Song and artist</label>
+          <input id="dedication-song" type="text" maxlength="200" placeholder="Song — Artist">
+          <label for="dedication-why">Why this one today? <span class="soft">(optional)</span></label>
+          <input id="dedication-why" type="text" maxlength="300" placeholder="This made me think of you because…">
+          <button class="btn btn-gold" type="submit">Dedicate this song</button>
+        </form>
+        <p class="soft small">Alerts never show your words: “Covered — Something is waiting for you.”</p>
+      </section>
+
       <!-- Gentle taps -->
       <section class="card" id="taps" aria-labelledby="taps-heading">
         <h2 id="taps-heading">Say it without words</h2>
@@ -292,7 +387,7 @@
   <!-- config.js is created from config.example.js during setup.
        It holds only the Supabase URL + publishable/anon key.
        Never put a service_role key or database password here. -->
-  <script src="config.js?v=covered-2"></script>
-  <script src="app.js?v=covered-2"></script>
+  <script src="config.js?v=covered-3"></script>
+  <script src="app.js?v=covered-3"></script>
 </body>
 </html>
