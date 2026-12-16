@@ -1,3 +1,1 @@
-# Just Us
-
-A private space.
+# Covered

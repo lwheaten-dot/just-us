@@ -4,9 +4,9 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 self.addEventListener("push", (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch (e) {}
-  const title = payload.title || "Just Us";
+  const title = payload.title || "Covered";
   const options = {
-    body: payload.body || "Something is waiting for you in Just Us.",
+    body: payload.body || "Something is waiting for you.",
     icon: "icon.svg",
     badge: "icon.svg",
     tag: payload.tag || "just-us",

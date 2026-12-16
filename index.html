@@ -7,24 +7,24 @@
   <meta name="theme-color" content="#3d0a18">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Just Us">
+  <meta name="apple-mobile-web-app-title" content="Covered">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <title>Just Us — Toy &amp; KT</title>
+  <title>Covered</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Italiana&family=Jost:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=easy-access-11">
+  <link rel="stylesheet" href="styles.css?v=covered-1">
 </head>
 <body>
   <div class="glow" aria-hidden="true"></div>
 
   <header class="masthead">
     <p class="eyebrow">For your eyes only</p>
-    <h1>Just Us</h1>
-    <p class="names">Toy <span aria-hidden="true">&amp;</span> KT</p>
+    <h1>Covered</h1>
+    <p class="names">Covered in prayer</p>
     <p class="lede">No pressure. No perfect words needed. Just a quiet little place that belongs to the two of us.</p>
     <p id="countdown-line" class="countdown-line">No countdown set — and that’s okay. Being here is enough.</p>
   </header>
@@ -34,7 +34,7 @@
     <section class="card" id="auth-card" aria-labelledby="auth-heading">
       <h2 id="auth-heading">Come on in</h2>
       <div id="auth-body">
-        <p class="soft">Only Toy and KT can come in. Use the email and password set up for you — nothing to download.</p>
+        <p class="soft">Private — sign in with the email and password set up for you — nothing to download.</p>
         <form id="login-form">
           <label for="email">Your email</label>
           <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
@@ -50,7 +50,7 @@
         <p class="soft" id="session-line"></p>
         <div class="easy-access" aria-labelledby="easy-access-heading">
           <h3 id="easy-access-heading">Make coming back easy</h3>
-          <p class="soft small" id="install-help">On Android, tap Chrome’s three dots, then Install app or Add to Home screen. After that, tap the Just Us icon like an app and you should stay signed in.</p>
+          <p class="soft small" id="install-help">On Android, tap Chrome’s three dots, then Install app or Add to Home screen. After that, tap the Covered icon like an app and you should stay signed in.</p>
           <div class="row">
             <button class="btn btn-gold" id="enable-alerts" type="button">Turn on alerts</button>
             <button class="btn btn-ghost" id="register-passkey" type="button">Set up fingerprint</button>
@@ -66,11 +66,11 @@
         <p id="password-message" class="message" role="status" aria-live="polite"></p>
       </div>
       <div id="preview-banner" class="preview" hidden>
-        <strong>Preview mode.</strong> The private backend isn’t connected yet, so anything you try here stays only in this browser and is <em>not</em> shared with KT. It’s just for looking around.
+        <strong>Preview mode.</strong> The private backend isn’t connected yet, so anything you try here stays only in this browser and is <em>not</em> shared with anyone. It’s just for looking around.
         <div class="row preview-roles" role="group" aria-label="Preview as">
           <span class="soft">Preview as:</span>
-          <button class="chip" id="preview-toy" type="button">Toy</button>
-          <button class="chip" id="preview-kt" type="button">KT</button>
+          <button class="chip" id="preview-toy" type="button">One of us</button>
+          <button class="chip" id="preview-kt" type="button">The other</button>
         </div>
       </div>
     </section>
@@ -264,7 +264,7 @@
           </div>
         </form>
       </section>
-      <nav class="bottom-nav" aria-label="Just Us sections">
+      <nav class="bottom-nav" aria-label="Covered sections">
         <a href="#taps">Us</a>
         <a href="#scripture">Scripture</a>
         <a href="#notes" id="notes-nav">Notes <span class="nav-badge" id="notes-badge" hidden>1</span></a>
@@ -277,13 +277,13 @@
   </main>
 
   <footer>
-    <p>Just Toy &amp; KT. Nobody else’s business.</p>
+    <p>Covered. Nobody else’s business.</p>
   </footer>
 
   <!-- config.js is created from config.example.js during setup.
        It holds only the Supabase URL + publishable/anon key.
        Never put a service_role key or database password here. -->
-  <script src="config.js?v=easy-access-11"></script>
-  <script src="app.js?v=easy-access-11"></script>
+  <script src="config.js?v=covered-1"></script>
+  <script src="app.js?v=covered-1"></script>
 </body>
 </html>

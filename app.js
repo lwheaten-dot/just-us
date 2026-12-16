@@ -1,6 +1,6 @@
 "use strict";
 
-/* Just Us — Toy & KT
+/* Covered
    Two modes:
    - Preview mode (no real config.js): data lives only in this
      browser's localStorage. NOT shared, NOT private. For looking.
@@ -10,7 +10,7 @@
    Sealed note bodies are never sent to the recipient's browser
    until they open the note (enforced by RPCs in schema.sql). */
 
-const NAMES = { toy: "Toy", kt: "KT" };
+const NAMES = { toy: "You", kt: "Your person" };
 const OTHER = { toy: "kt", kt: "toy" };
 
 const QUESTIONS = [
@@ -840,7 +840,7 @@ function showSignedIn(email) {
   $("auth-body").hidden = true;
   $("session-body").hidden = false;
   $("session-line").textContent =
-    `You’re in as ${NAMES[me]} (${email}). This space is only for Toy & KT.`;
+    `You’re in as ${NAMES[me]} (${email}). This space is only for the two of you.`;
   $("app").hidden = false;
 }
 
@@ -860,7 +860,7 @@ async function handleSession(session) {
     $("auth-body").hidden = true;
     $("session-body").hidden = false;
     $("session-line").textContent =
-      `You signed in as ${email}, but this little place is only for Toy & KT. If that’s you, ask Toy to check the email on the allowlist.`;
+      `You signed in as ${email}, but this little place is private. If that’s you, ask your person to check the email on the allowlist.`;
     $("app").hidden = true;
     return;
   }
@@ -891,7 +891,7 @@ async function submitMagicLink() {
     .map((e) => e.toLowerCase());
   if (allowed.length && !allowed.includes(email)) {
     $("auth-message").textContent =
-      "This little place is only for Toy & KT, so that email can’t come in. Double-check the spelling?";
+      "This little place is private, so that email can’t come in. Double-check the spelling?";
     return;
   }
   $("auth-message").textContent = "Sending your private sign-in link…";
@@ -991,7 +991,7 @@ function urlBase64ToUint8Array(base64String) {
 async function enableAlerts() {
   const msg = $("easy-access-message");
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-    msg.textContent = "Add Just Us to your Home Screen first, open it from that icon, then tap Turn on alerts.";
+    msg.textContent = "Add Covered to your Home Screen first, open it from that icon, then tap Turn on alerts.";
     return;
   }
   if (!config.vapidPublicKey) {
