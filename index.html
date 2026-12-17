@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Italiana&family=Jost:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=covered-5">
+  <link rel="stylesheet" href="styles.css?v=covered-simple-6">
 </head>
 <body>
   <div class="glow" aria-hidden="true"></div>
@@ -76,6 +76,12 @@
     </section>
 
     <div id="app" hidden>
+      <section class="card waiting-card" id="waiting" data-tab="today" aria-labelledby="waiting-heading">
+        <p class="daily-word-kicker">Start here</p>
+        <h2 id="waiting-heading">Waiting for you</h2>
+        <div id="waiting-list" class="waiting-list"></div>
+      </section>
+
       <!-- Sealed note alert -->
       <section class="card sealed-banner" id="sealed-banner" aria-labelledby="sealed-banner-heading" hidden>
         <p class="daily-word-kicker">For your eyes only</p>
@@ -368,12 +374,11 @@
           </div>
         </form>
       </section>
-      <nav class="bottom-nav" aria-label="Covered sections">
-        <a href="#taps">Us</a>
-        <a href="#scripture">Scripture</a>
-        <a href="#notes" id="notes-nav">Notes <span class="nav-badge" id="notes-badge" hidden>1</span></a>
-        <a href="#question">Question</a>
-        <a href="#date-jar">Date Jar</a>
+      <nav class="bottom-nav tab-nav" aria-label="Covered sections">
+        <button type="button" data-tab-target="today" aria-pressed="true">Today</button>
+        <button type="button" data-tab-target="us" aria-pressed="false">Us</button>
+        <button type="button" data-tab-target="notes" aria-pressed="false">Notes <span class="nav-badge" id="notes-badge" hidden>1</span></button>
+        <button type="button" data-tab-target="more" aria-pressed="false">More</button>
       </nav>
     </div>
 
@@ -387,7 +392,7 @@
   <!-- config.js is created from config.example.js during setup.
        It holds only the Supabase URL + publishable/anon key.
        Never put a service_role key or database password here. -->
-  <script src="config.js?v=covered-5"></script>
-  <script src="app.js?v=covered-5"></script>
+  <script src="config.js?v=covered-simple-6"></script>
+  <script src="app.js?v=covered-simple-6"></script>
 </body>
 </html>

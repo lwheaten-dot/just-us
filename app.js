@@ -433,6 +433,7 @@ function renderSealedBanner() {
   const quickBadge = $("quick-notes-badge");
   if (!banner || !badge) return;
   if (!waiting.length) {
+    banner.dataset.waiting = "";
     banner.hidden = true;
     badge.hidden = true;
     if (quickBadge) quickBadge.hidden = true;
@@ -444,7 +445,8 @@ function renderSealedBanner() {
     ? `${waiting.length} sealed notes are waiting. Open them whenever you’re ready. No rush, ever.`
     : "Open it whenever you’re ready. No rush, ever.";
   $("sealed-banner-open").dataset.id = first.id;
-  banner.hidden = sessionStorage.getItem("just-us-sealed-later") === first.id;
+  banner.dataset.waiting = sessionStorage.getItem("just-us-sealed-later") === first.id ? "" : "1";
+  banner.hidden = !banner.dataset.waiting || activeTab !== "today";
   badge.textContent = String(waiting.length);
   badge.hidden = false;
   if (quickBadge) quickBadge.hidden = false;
@@ -672,6 +674,74 @@ async function deleteVoiceNote(id, voiceId) {
 }
 function renderNewFeatures() { renderHeavy(); renderGratitude(); renderAnswered(); renderSongDay(); renderVoice(); }
 
+
+/* Simple tabs preview: one calm screen at a time */
+const TAB_SECTIONS = {
+  today: ["waiting", "sealed-banner", "quick-actions", "scripture", "taps", "heavy"],
+  us: ["prayer", "question", "voice", "encouragement", "mood", "gratitude", "prayer-answered", "calm"],
+  notes: ["notes", "open-when"],
+  more: ["date-jar", "memories", "songs", "song-day", "countdown"]
+};
+let activeTab = "today";
+
+function assignTabs() {
+  const byHeading = {
+    "encouragement-heading": "encouragement",
+    "mood-heading": "mood",
+    "calm-heading": "calm",
+    "memories-heading": "memories",
+    "songs-heading": "songs",
+    "countdown-heading": "countdown"
+  };
+  document.querySelectorAll("#app > section").forEach((section) => {
+    if (!section.id && byHeading[section.getAttribute("aria-labelledby")]) {
+      section.id = byHeading[section.getAttribute("aria-labelledby")];
+    }
+    if (section.classList.contains("quick-actions")) section.id = "quick-actions";
+    for (const [tab, ids] of Object.entries(TAB_SECTIONS)) {
+      if (ids.includes(section.id)) section.dataset.tab = tab;
+    }
+  });
+}
+
+function showTab(tab, targetId) {
+  activeTab = tab;
+  document.querySelectorAll("#app > section").forEach((section) => {
+    const inTab = section.dataset.tab === tab;
+    if (section.id === "sealed-banner") {
+      section.hidden = !inTab || !section.dataset.waiting;
+    } else {
+      section.hidden = !inTab;
+    }
+  });
+  document.querySelectorAll("[data-tab-target]").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.tabTarget === tab));
+  });
+  const auth = $("auth-card");
+  if (auth && document.body.classList.contains("signed-in")) {
+    auth.hidden = tab !== "more";
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (targetId) {
+    setTimeout(() => document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  }
+}
+
+function renderWaiting() {
+  const list = $("waiting-list");
+  if (!list || !me) return;
+  const sealed = data.notes.filter((n) => !n.opened_at && n.from_role !== me).length;
+  const prayers = (data.prayers || []).filter((p) => p.from_role !== me && !p.prayed_by).length;
+  const questionWaiting = !(data.answers || []).some((a) => a.from_role === me);
+  const items = [];
+  if (sealed) items.push(["notes", "notes", `${sealed} sealed note${sealed === 1 ? "" : "s"} waiting`, "Open when you’re ready"]);
+  if (prayers) items.push(["us", "prayer", `${prayers} prayer request${prayers === 1 ? "" : "s"}`, "Cover them in prayer"]);
+  if (questionWaiting) items.push(["us", "question", "Today’s question", "Only if you feel like it"]);
+  list.innerHTML = items.length
+    ? items.map(([tab, target, title, sub]) => `<button class="waiting-item" type="button" data-go-tab="${tab}" data-go-target="${target}"><span>${esc(title)}</span><small>${esc(sub)}</small></button>`).join("")
+    : `<p class="soft">Nothing needs you right now. Breathe easy.</p>`;
+}
+
 function renderAll() {
   dedupeAll();
   renderCountdown();
@@ -686,6 +756,8 @@ function renderAll() {
   renderMemories();
   renderSongs();
   renderNewFeatures();
+  renderWaiting();
+  showTab(activeTab);
   $("preview-toy").setAttribute("aria-pressed", String(me === "toy"));
   $("preview-kt").setAttribute("aria-pressed", String(me === "kt"));
 }
@@ -1185,6 +1257,7 @@ function startBreathing() {
 /* ---------------- Auth ---------------- */
 
 function showSignedIn(email) {
+  document.body.classList.add("signed-in");
   $("auth-body").hidden = true;
   $("session-body").hidden = false;
   $("session-line").textContent =
@@ -1193,6 +1266,8 @@ function showSignedIn(email) {
 }
 
 function showSignedOut(message) {
+  document.body.classList.remove("signed-in");
+  $("auth-card").hidden = false;
   $("auth-body").hidden = false;
   $("session-body").hidden = true;
   $("app").hidden = true;
@@ -1281,6 +1356,21 @@ function buildChips() {
 }
 
 function wire() {
+  assignTabs();
+  document.querySelectorAll("[data-tab-target]").forEach((btn) => {
+    btn.addEventListener("click", () => showTab(btn.dataset.tabTarget));
+  });
+  document.addEventListener("click", (event) => {
+    const go = event.target.closest("[data-go-tab]");
+    if (go) showTab(go.dataset.goTab, go.dataset.goTarget);
+    const quick = event.target.closest(".quick-action[href^='#']");
+    if (quick) {
+      event.preventDefault();
+      const target = quick.getAttribute("href").slice(1);
+      const tab = Object.entries(TAB_SECTIONS).find(([, ids]) => ids.includes(target))?.[0] || "today";
+      showTab(tab, target);
+    }
+  });
   buildChips();
   $("tap-thinking").addEventListener("click", guard("tap-thinking", () => sendTap("thinking")));
   $("tap-support").addEventListener("click", guard("tap-support", () => sendTap("support")));

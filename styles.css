@@ -638,3 +638,17 @@ input[type=range]{width:100%;accent-color:#d4af37;height:44px}
 .jar strong,.jar small{display:block}.jar small{font-size:.9rem;opacity:.85;margin-top:6px}
 #voice audio,.entry audio{width:100%;margin:12px 0}
 select{width:100%;padding:14px;border-radius:14px;border:1px solid rgba(212,175,55,.45);background:rgba(61,10,24,.85);color:#f7ead2;font:inherit}
+
+
+/* Covered simple preview */
+.waiting-card { text-align: center; }
+.waiting-list { display: grid; gap: 10px; margin-top: 14px; }
+.waiting-item { width: 100%; padding: 16px; border-radius: 18px; border: 1px solid rgba(232,197,140,.55); background: rgba(0,0,0,.28); color: inherit; text-align: left; font: inherit; }
+.waiting-item span { display: block; font-size: 1.05rem; }
+.waiting-item small { display: block; margin-top: 3px; opacity: .78; }
+.tab-nav { display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px !important; }
+.tab-nav button { min-height: 52px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: .92rem; }
+.tab-nav button[aria-pressed="true"] { background: #e8c58c; color: #2b0712; font-weight: 700; }
+.btn, .tap, .quick-action, .waiting-item, .tab-nav button { transition: transform .12s ease, filter .12s ease; }
+.btn:active, .tap:active, .quick-action:active, .waiting-item:active, .tab-nav button:active { transform: scale(.97); filter: brightness(1.12); }
+body.signed-in main { padding-bottom: 92px; }
